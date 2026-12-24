@@ -1,0 +1,26 @@
+{
+  "name": "jarvis-windows",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
+    "@huggingface/transformers": "3.8.1",
+    "imapflow": "^2.15.0",
+    "kokoro-js": "^1.2.1",
+    "node-ical": "^0.27.7",
+    "onnxruntime-node": "1.31.1"
+  },
+  "overrides": {
+    "onnxruntime-node": "1.31.1"
+  },
+  "description": "Jarvis for Windows: a personal assistant that runs on your own PC.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  }
+}

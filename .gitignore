@@ -1,0 +1,8 @@
+node_modules/
+data/
+win/JarvisHelper.exe
+*.log
+*.part
+*.zip
+dist/
+.DS_Store

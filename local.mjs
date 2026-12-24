@@ -1,0 +1,62 @@
+/* The free brain: a model running on this PC through Ollama. Takes and gives the same shape of conversation as Claude,
+   so the rest of Jarvis does not care which one is thinking. Nothing leaves the PC. */
+export const OLLAMA = process.env.JARVIS_OLLAMA || 'http://127.0.0.1:11434'; const KEEP = '4h';
+
+/* Claude-style messages (tool_use and tool_result blocks) into Ollama's (tool_calls, and role "tool"). */
+function convert(system, messages) {
+  const out = [{ role: 'system', content: system }], names = new Map();
+  for (const m of messages) {
+    if (typeof m.content === 'string') { out.push({ role: m.role, content: m.content }); continue; }
+    if (m.raw) { for (const c of m.raw.tool_calls || []) if (c.id) names.set(c.id, c.function?.name); out.push(m.raw); continue; }
+    if (m.role === 'assistant') {
+      const text = m.content.filter(b => b.type === 'text').map(b => b.text).join('\n'), calls = m.content.filter(b => b.type === 'tool_use');
+      for (const c of calls) names.set(c.id, c.name);
+      out.push({ role: 'assistant', content: text, ...(calls.length ? { tool_calls: calls.map(c => ({ function: { name: c.name, arguments: c.input } })) } : {}) });
+    } else for (const b of m.content) {
+      if (b.type === 'tool_result') out.push({ role: 'tool', tool_name: names.get(b.tool_use_id) || '', content: typeof b.content === 'string' ? b.content : JSON.stringify(b.content) });
+      else if (b.type === 'text') out.push({ role: 'user', content: b.text });
+    }
+  }
+  return out;
+}
+
+export async function localCreate({ model, system, tools, messages, think = false }) {
+  const r = await fetch(`${OLLAMA}/api/chat`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(120000),
+    body: JSON.stringify({ model, stream: false, think, keep_alive: KEEP, messages: convert(system, messages), options: { num_ctx: 16384, temperature: 0.2, num_predict: 1100 },
+      tools: tools.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } })) })
+  });
+  if (!r.ok) throw new Error(`local model: ${r.status} ${(await r.text()).slice(0, 200)}`);
+  const j = await r.json(); if (process.env.JARVIS_TIMING) console.error(`[local] prompt ${j.prompt_eval_count} in ${j.prompt_eval_duration / 1e6 | 0}ms, wrote ${j.eval_count} in ${j.eval_duration / 1e6 | 0}ms, load ${j.load_duration / 1e6 | 0}ms`);
+  const m = j.message || {}, calls = (m.tool_calls || []).filter(c => c.function?.name);
+  const content = [...(m.content?.trim() ? [{ type: 'text', text: m.content.replace(/<think>[\s\S]*?<\/think>/g, '').trim() }] : []),
+    ...calls.map((c, n) => ({ type: 'tool_use', id: `call_${Date.now()}_${n}`, name: c.function.name, input: typeof c.function.arguments === 'string' ? JSON.parse(c.function.arguments || '{}') : c.function.arguments || {} }))];
+  for (const [n, c] of calls.entries()) content[content.length - calls.length + n].id = c.id || content[content.length - calls.length + n].id; // keep Ollama's own ids, so the conversation reads back exactly as written
+  return { content, stop_reason: calls.length ? 'tool_use' : j.done_reason === 'length' ? 'max_tokens' : 'end_turn', raw: m };
+}
+
+/* Is Ollama up, with this model on disk? Checked at most once a minute. */
+let seen = { at: 0, ok: false, model: '' };
+export async function localReady(model) {
+  if (Date.now() - seen.at < 6e4 && seen.model === model) return seen.ok;
+  const was = seen; let ok = false; try { const r = await fetch(`${OLLAMA}/api/tags`, { signal: AbortSignal.timeout(1500) }); ok = r.ok && (await r.json()).models?.some(m => m.name === model || m.model === model); } catch {}
+  if (seen === was) seen = { at: Date.now(), ok, model }; return seen.ok && seen.model === model; // unless it arrived while we were asking
+}
+/* The download just finished: no waiting for the next check. */
+export const localLanded = model => { seen = { at: Date.now(), ok: true, model }; };
+export const localUp = model => { if (Date.now() - seen.at > 6e4 || seen.model !== model) localReady(model); return seen.ok && seen.model === model; };
+/* Loads the model ahead of time, so the first question after a quiet spell is not slow. */
+export const warm = model => fetch(`${OLLAMA}/api/chat`, { method: 'POST', body: JSON.stringify({ model, messages: [], keep_alive: KEEP }) }).catch(() => {});
+/* A single answer in a fixed JSON shape, for background jobs like drafting email replies. */
+export async function localJSON({ model, system, user, schema }) {
+  const r = await fetch(`${OLLAMA}/api/chat`, { method: 'POST', signal: AbortSignal.timeout(180000), body: JSON.stringify({ model, stream: false, think: false, keep_alive: KEEP, format: schema, options: { num_ctx: 8192, temperature: 0.3, num_predict: 700 }, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }) });
+  if (!r.ok) throw new Error(`local model: ${r.status}`); return JSON.parse((await r.json()).message?.content || '{}');
+}
+/* Small talk, or an old chat brought back up. A few lines of history, no tools, and a short answer. */
+export async function chatLocal({ model, instructions, past = [], text, sure = false, queue = fn => fn() }) {
+  const messages = [{ role: 'system', content: instructions }, ...past.map(t => ({ role: t.who === 'User' ? 'user' : 'assistant', content: t.text })), { role: 'user', content: text }];
+  return queue(async () => {
+    const r = await fetch(`${OLLAMA}/api/chat`, { method: 'POST', signal: AbortSignal.timeout(60000), body: JSON.stringify({ model, stream: false, think: false, keep_alive: KEEP, options: { num_ctx: 8192, temperature: sure ? 0.2 : 0.8, num_predict: 200 }, messages }) });
+    if (!r.ok) throw new Error(`local model: ${r.status}`); return ((await r.json()).message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim().replace(/^["“]|["”]$/g, '');
+  });
+}
