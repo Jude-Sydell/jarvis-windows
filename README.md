@@ -4,7 +4,7 @@ A personal assistant that lives on your PC. A globe of dots in the middle of the
 
 The AI, the voice and your data stay on your own PC. No account and no subscription.
 
-> **Early work.** This is a port of [Jarvis for Mac](https://github.com/Jude-Sydell/jarvis) and **has not been run on a Windows PC yet**. There is no release to download, so the install line below doesn't work yet. [PORTING.md](PORTING.md) says what is done, what is tested and what is missing.
+> **Early work.** This is a port of [Jarvis for Mac](https://github.com/Jude-Sydell/jarvis). It installs and runs in automatic checks on Windows, but **nobody has used it on a PC of their own yet**, and talking to him out loud is untried. There is no release to download, so the install line below doesn't work yet. [PORTING.md](PORTING.md) says what is done, what is tested and what is missing.
 
 ## What he does
 

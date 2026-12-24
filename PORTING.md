@@ -2,7 +2,7 @@
 
 From Jarvis for Mac 1.0.3 (commit 89f400d). Written December 2026.
 
-**Where it stands:** the shared code runs with no Mac call in it, and its tests pass on a Mac. The Windows-only parts (the helper, the installer, the uninstaller) are written and read through, and the scripts have a few text checks, but none of it has ever been compiled or run, because there was no Windows machine to do it on. Nothing here should be called working on Windows until it has run there.
+**Where it stands (24 December 2026):** it installs and runs on real Windows, in automatic checks on GitHub's machines: Windows Server 2025 (x64) and Windows 11 (ARM). No person has used it on a PC of their own yet, and those machines have no microphone, no sound and no real graphics card, so talking to him out loud is still untried.
 
 ## The approach
 
@@ -22,7 +22,7 @@ Considered and left out: *Electron* (150 MB more, and an unsigned one meets the 
 
 ## Every feature
 
-"Same code" means the file is the Mac one or nearly so. *Mac-tested* means automated tests or a real run on a Mac.
+"Same code" means the file is the Mac one or nearly so. *Mac-tested* means automated tests or a real run on a Mac; those automated tests also pass on Windows. *Windows-tested* means it did the real thing on the machines above.
 
 | Feature | On Windows | State |
 |---|---|---|
@@ -35,14 +35,14 @@ Considered and left out: *Electron* (150 MB more, and an unsigned one meets the 
 | Gmail, reply drafts | Same code. He never sends | Tests pass; not tried with a real account here |
 | Schoology, Infinite Campus | Same code, driving Chrome or Edge from their Windows folders | Untested on Windows |
 | Notifications, phone link | Same code, with Tailscale's Windows program. The address is shown as text, because the square code came from the Mac helper | Untested on Windows |
-| His voice (Chatterbox Turbo, Kokoro) | Same code; onnxruntime has Windows builds for x64 and ARM64 | Untested on Windows |
-| Hearing you | Apple's recogniser becomes Moonshine base, in Node | The plumbing is Mac-tested with a pretend model. The real model has not been downloaded or tried |
+| His voice (Chatterbox Turbo, Kokoro) | Same code, on the processor only (see below) | Windows-tested without sound: the lines he made were read back correctly. Slow there, 8 to 11 seconds for a line of under 3 |
+| Hearing you | Apple's recogniser becomes Moonshine base, in Node | Windows-tested on three lines spoken by Windows' own voice, all right, in well under a second once loaded. Not tried with a person or a microphone |
 | Sound in the window | The page plays it | Untested on Windows |
 | Sound for the tab | Helper, `SoundPlayer` | Untested |
-| Spare voice while his downloads | Helper, `System.Speech`; in the window, the browser's own | Untested |
-| Drop-down tab | Helper, a window that never takes the keyboard | Server side Mac-tested; helper untested |
-| Shortcut | Helper, `RegisterHotKey`. **Ctrl+Alt+Space**, since Windows keeps Windows-key shortcuts and F12 for itself | Helper untested |
-| "Hey Jarvis" and words of your own | Helper, `System.Speech` listening only for those words, then checked again by Moonshine. Needs an English speech recogniser in Windows | Server side Mac-tested; helper untested |
+| Spare voice while his downloads | Helper, `System.Speech`; in the window, the browser's own | The helper's is Windows-tested without sound |
+| Drop-down tab | Helper, a window that never takes the keyboard | Windows-tested: comes down over another program and leaves the keyboard there. A whole conversation in it is untried |
+| Shortcut | Helper, `RegisterHotKey`. **Ctrl+Alt+Space**, since Windows keeps Windows-key shortcuts and F12 for itself | Windows-tested |
+| "Hey Jarvis" and words of your own | Helper, `System.Speech` listening only for those words, then checked again by Moonshine. Needs an English speech recogniser in Windows, which both test machines had | Server side Mac-tested; never heard a real voice |
 | Knows your voice | Same code | Same tests as the Mac |
 | Escape twice | Helper, a keyboard hook that looks only at Escape | Untested |
 | Keeping awake while plugged in | Helper, `SetThreadExecutionState` | Untested |
@@ -74,20 +74,31 @@ The plan: UI Automation to read the window in front (with `IsPassword` to stay o
 
 `platform.test.mjs` fails if any other file calls a Mac or Windows program.
 
-## What to check first on a real PC
+## What the Windows checks cover
 
-The workflow in `.github/workflows/windows.yml` does the first four by itself. The rest needs a person with a microphone.
+`.github/workflows/windows.yml` runs on every push, on both machines:
 
-1. The helper compiles with `csc.exe` from .NET Framework 4.8, and Windows runs it.
-2. Install, update and uninstall, with data kept.
-3. All tests on Windows, x64 and ARM.
-4. The spare voice makes a sound file, and the tab connects.
-5. The window: microphone permission, talking, sound without a click first.
-6. Real speech through Moonshine: how fast, how right.
-7. "Hey Jarvis": how often it wakes, and how often it shouldn't.
-8. The tab over full-screen apps, on two screens, and at 150% scaling.
-9. A PC with Smart App Control on: does the core really run untouched?
-10. Schoology and Campus sign-in, and the Tailscale link.
+- All the tests.
+- A dry run that changes nothing, then an install the way a person does it: piped into PowerShell, where script files aren't allowed to run.
+- The helper compiles, Windows runs it, his window opens, and the shortcut brings the tab down. Pictures of the screen are kept for a week.
+- He is stopped by force, and comes back with his tab.
+- An update keeps the data. An update that is broken on purpose is undone, and the old one answers again.
+- Uninstalling keeps the data, and `-All` leaves nothing behind.
+
+Started by hand it does the big downloads instead: his own Ollama, his hearing and his voice. The AI model itself (7.6 GB) isn't tried there.
+
+What those checks found, now fixed: the installer stopped on an account where Windows had no sign-in list yet; asking for `localhost` cost Windows two seconds each time, so the scripts thought he wasn't running; and his voice took eight minutes for a sentence on a PC with no real graphics card, because Windows offers a stand-in that is about a hundred times slower than the processor. His voice now stays on the processor on Windows. A PC with a good graphics card could be faster on it, but that needs a way to tell the two apart first.
+
+## What still needs a person and a PC
+
+1. The window: microphone permission, talking, and sound without a click first.
+2. Real speech, in a real room, and how long his voice takes to answer on an ordinary PC.
+3. "Hey Jarvis": how often it wakes, and how often it shouldn't. Escape twice, too: test programs can't press it, because the helper ignores keys pressed by other programs.
+4. Chat with the real model on Windows.
+5. The tab over full-screen apps, on two screens, and at 150% scaling.
+6. A PC with Smart App Control on: does the core really run untouched?
+7. An ordinary account, without administrator rights. The test machines only have an administrator.
+8. Schoology and Campus sign-in, Gmail, and the Tailscale link.
 
 ## Before a release
 
