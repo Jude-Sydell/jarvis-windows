@@ -268,7 +268,7 @@ const ears = new Set(), tell = m => { for (const r of ears) r.write(`data: ${JSO
 for (const e of ['level', 'heard', 'final', 'word', 'spoken']) helper.on(e, tell);
 Object.assign(api, {
   'POST /api/fresh': (_, b, d) => { vesper(d).fresh(); return { ok: true }; },
-  'POST /api/ask': async (_, b, d) => { if (b.do) return vesper(d).take(String(b.do)); const text = dropName(b.text, look().phrase), v = await voiceAsk(text); if (v) return v; vesper(d).aloud = !!b.aloud; const r = await vesper(d).ask(text); if (r.hands && d === 'pc') tabTalk.start(r.hands); return r; },
+  'POST /api/ask': async (_, b, d) => { if (b.do) return vesper(d).take(String(b.do)); const text = dropName(b.text, look().phrase), v = await voiceAsk(text); if (v) return v; vesper(d).outLoud = !!b.aloud; const r = await vesper(d).ask(text); if (r.hands && d === 'pc') tabTalk.start(r.hands); return r; },
   'GET /api/look': () => look(),
   'POST /api/look': async (_, b) => brain.setLook(b),
   'GET /api/looks': () => brain.looks(),

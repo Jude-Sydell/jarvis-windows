@@ -60,3 +60,15 @@ test('a question asked while he reads his instructions waits its turn', async ()
   const out = await new Promise((ok, no) => execFile(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, JARVIS_OLLAMA: `http://127.0.0.1:${s.address().port}` }, timeout: 15000 }, (e, o, x) => (e ? no(new Error(x)) : ok(o)))).finally(() => s.close());
   assert.match(out, /Paris/); assert.equal(most, 1); assert.equal(chats, 2);
 });
+test('nothing the server notes on a conversation hides one of his own functions', async () => {
+  const { readFile } = await import('node:fs/promises'), set = [...(await readFile(new URL('server.mjs', import.meta.url), 'utf8')).matchAll(/(?:vesper\([^)]*\)|\bj)\.(\w+) = /g)].map(m => m[1]); assert.ok(set.length > 1, `only ${set}`); for (const n of set) assert.ok(!(n in Jarvis.prototype), n);
+});
+test('without the AI he still says what is on the calendar', async () => {
+  const j = new Jarvis({ items: async () => [{ id: 'o', kind: 'event', own: true, title: 'Dentist', at: Date.now() + 2 * 36e5 }], sees: () => ({ event: true, school: true, mail: true }), facts: () => [], replies: () => 'normal', onPC: true, macOn: () => false, photosOn: () => false, past: { add() {}, find: () => [], lists: () => false } }); j.outLoud = true;
+  const r = await j.ask('what is on my calendar this week'); assert.match(JSON.stringify(r), /Dentist/);
+});
+test('one slow answer from Ollama does not hide the model for a minute', async () => {
+  const { createServer } = await import('node:http'); let n = 0; const s = createServer((q, a) => { if (++n === 1) return a.destroy(); a.end(JSON.stringify({ models: [{ name: 'm' }] })); }); await new Promise(ok => s.listen(0, '127.0.0.1', ok));
+  const { execFile } = await import('node:child_process'), code = `import { localReady } from './local.mjs'; const a = await localReady('m'); await new Promise(ok => setTimeout(ok, 3100)); console.log(a, await localReady('m'));`;
+  const out = await new Promise((ok, no) => execFile(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, JARVIS_OLLAMA: `http://127.0.0.1:${s.address().port}` } }, (e, o, x) => (e ? no(new Error(x)) : ok(o)))).finally(() => s.close()); assert.equal(out.trim(), 'false true');
+});
