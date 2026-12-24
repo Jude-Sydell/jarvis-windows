@@ -5,7 +5,7 @@ export function none() {
   return {
     name: 'none', trouble: '',
     can: { tab: false, wake: false, mic: false, player: false, spare: false, awake: false, pilot: false, photos: false, calendar: false, outputs: false },
-    browsers: [], tailscale: [],
+    browsers: [], tailscale: [], voiceOn: ['webgpu', 'cpu'],
     fullName: () => '', isJarvis: () => false,
     openApp() {}, startTab() {}, startEars() {}, stopEars() {}, stop() {},
     stayAwake: () => null, mic: () => { throw missing('mic'); }, player: () => null,

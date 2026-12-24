@@ -19,3 +19,4 @@ test('the uninstaller keeps data unless told, and only works in Jarvis’s own f
   assert.ok(s.indexOf("'.jarvis'") < s.indexOf('Remove-Item')); assert.ok(s.indexOf('exit 0') < s.indexOf('Remove-Item'));
 });
 test('the parts list has the Windows builds, on both kinds of PC', async () => { const { packages: p } = JSON.parse(await text('package-lock.json')); for (const a of ['x64', 'arm64']) assert.ok(p[`node_modules/@img/sharp-win32-${a}`]); assert.ok(p['node_modules/onnxruntime-node']); for (const [k, v] of Object.entries(p)) if (k) assert.ok(v.integrity, k); });
+test('nothing checks on Jarvis through localhost, which costs Windows two seconds each time', async () => { for (const f of [...all, '.github/workflows/windows.yml']) assert.doesNotMatch(await code(f), /(Invoke-RestMethod|Answers|curl)[^\n]*localhost/, f); });

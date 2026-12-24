@@ -19,9 +19,9 @@ const words = new Words(root, data), speaker = new Speaker(root);
 for (const line of ['What is on my calendar tomorrow?', 'Remind me to call the bank at noon.', 'Hey Jarvis.']) {
   const { f, seconds } = at16(await pc.spareVoice(line)); t = performance.now(); const got = await words.of(f); check(`Windows says “${line}”, he hears`, close(line, got) >= .6, `“${got}” (${secs(t)} s for ${seconds.toFixed(1)} s of sound)`);
 }
-/* Where the time goes. The last step may run on the graphics card, and a PC without a real one can be far slower that way. */
+/* Where the time goes. The last step may run on the graphics card, and a PC without a real one is far slower that way (minutes), so that is only tried with TRY_GRAPHICS=1. */
 const { Turbo } = await import('../turbo.mjs'), S = n => (n / 1000).toFixed(1);
-for (const on of ['cpu', 'webgpu']) {
+for (const on of process.env.TRY_GRAPHICS ? ['cpu', 'webgpu'] : ['cpu']) {
   try {
     t = performance.now(); const e = await Turbo.load(path.join(data, 'voice', 'turbo'), { sound: [on] }), clip = path.join(data, 'voice', 'clips', 'p254.wav'); await e.meet(clip); const up = secs(t); let k;
     const r = await Promise.race([e.say('Good evening. The bank opens at nine tomorrow.', clip), new Promise((_, no) => { k = setTimeout(() => no(new Error('gave up after 3 minutes')), 180000); })]); clearTimeout(k);

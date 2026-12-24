@@ -43,7 +43,7 @@ jobs:
           # Piped into iex, on a PC that doesn't let script files run, which is how most are set
           $env:JARVIS_QUIET = ''
           powershell -NoProfile -ExecutionPolicy Restricted -Command "Get-Content -Raw .\install.ps1 | iex"
-          $s = Invoke-RestMethod http://localhost:4477/api/state -UseBasicParsing
+          $s = Invoke-RestMethod http://127.0.0.1:4477/api/state -UseBasicParsing
           $s.settings.can | Format-List
           if (-not $s.settings.can.tab) { throw "no helper: $($s.settings.trouble)" }
       - name: On the desktop
@@ -73,7 +73,7 @@ jobs:
           Set-Content (Join-Path $bad 'server.mjs') "throw new Error('broken on purpose')" -Encoding ASCII
           $env:JARVIS_FROM = $bad; powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
           if ($LASTEXITCODE -ne 1) { throw 'a broken Jarvis was installed without a word' }
-          $up = $false; for ($i = 0; $i -lt 40 -and -not $up; $i++) { try { Invoke-RestMethod http://localhost:4477/api/setup -UseBasicParsing -TimeoutSec 2 | Out-Null; $up = $true } catch { Start-Sleep 1 } }
+          $up = $false; for ($i = 0; $i -lt 40 -and -not $up; $i++) { try { Invoke-RestMethod http://127.0.0.1:4477/api/setup -UseBasicParsing -TimeoutSec 2 | Out-Null; $up = $true } catch { Start-Sleep 1 } }
           if (-not $up) { throw 'the old one is not back' }
           if ((Get-FileHash .\server.mjs).Hash -ne (Get-FileHash (Join-Path $env:JARVIS_HOME 'app\server.mjs')).Hash) { throw 'that is not the old one' }
           if (-not (Test-Path (Join-Path $env:JARVIS_HOME 'data\mine.txt'))) { throw 'data was lost' }
@@ -101,7 +101,7 @@ jobs:
       - name: Log
         if: failure()
         shell: powershell
-        run: Get-Content (Join-Path $env:JARVIS_HOME 'data\*.log') -Tail 60 -Encoding UTF8 -ErrorAction SilentlyContinue
+        run: if (Test-Path "$env:JARVIS_HOME\data") { Get-Content (Join-Path $env:JARVIS_HOME 'data\*.log') -Tail 60 -Encoding UTF8 -ErrorAction SilentlyContinue }
 
   downloads:
     if: github.event_name == 'workflow_dispatch'

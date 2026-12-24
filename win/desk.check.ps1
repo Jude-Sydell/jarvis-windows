@@ -19,7 +19,7 @@ function Save-Screen($name) {
 }
 function Get-Helper($job) { @(Get-CimInstance Win32_Process -Filter "Name='JarvisHelper.exe'" | Where-Object { $_.CommandLine -like "*--$job*" }) }
 function Get-Server { @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -like '*server.mjs*' -and $_.ExecutablePath -like "$Base\*" }) }
-function Test-Up { try { Invoke-RestMethod http://localhost:4477/api/setup -UseBasicParsing -TimeoutSec 2 | Out-Null; $true } catch { $false } }
+function Test-Up { try { Invoke-RestMethod http://127.0.0.1:4477/api/setup -UseBasicParsing -TimeoutSec 2 | Out-Null; $true } catch { $false } }
 function Test-Tab { $w = [Desk.Win]::FindWindow([NullString]::Value, 'Jarvis tab'); $w -ne [IntPtr]::Zero -and [Desk.Win]::IsWindowVisible($w) }
 function Push-Shortcut { foreach ($k in 0x11, 0x12, 0x20) { [Desk.Win]::keybd_event($k, 0, 0, [UIntPtr]::Zero) }; Start-Sleep -Milliseconds 80; foreach ($k in 0x20, 0x12, 0x11) { [Desk.Win]::keybd_event($k, 0, 2, [UIntPtr]::Zero) } }
 

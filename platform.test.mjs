@@ -7,7 +7,7 @@ function rig(files, more = {}) {
   return { ran, logs, pc: choose('win32', { root: '/app', data: 'C:\\D', port: 4477, env, spawn, exists: f => files.includes(f), log: m => logs.push(m), ...more }) };
 }
 test('the right layer is chosen, and both have the same shape', () => {
-  const win = rig([]).pc, other = choose('darwin', {}); assert.equal(win.name, 'windows'); assert.equal(other.name, 'none'); assert.deepEqual(Object.keys(win).sort(), Object.keys(other).sort()); assert.deepEqual(Object.keys(win.can).sort(), Object.keys(other.can).sort()); assert.ok(Object.values(other.can).every(v => v === false));
+  const win = rig([]).pc, other = choose('darwin', {}); assert.equal(win.name, 'windows'); assert.equal(other.name, 'none'); assert.deepEqual(win.voiceOn, ['cpu']); assert.deepEqual(Object.keys(win).sort(), Object.keys(other).sort()); assert.deepEqual(Object.keys(win.can).sort(), Object.keys(other.can).sort()); assert.ok(Object.values(other.can).every(v => v === false));
 });
 test('without the helper he opens Edge as an app, and the rest is off with a reason', () => {
   const r = rig([EDGE]); assert.equal(r.pc.can.tab, false); assert.match(r.pc.trouble, /helper isn’t on this PC/); r.pc.startTab(4477, 'k'); r.pc.startEars(4477, 'k', 'e'); assert.equal(r.ran.length, 0); assert.equal(r.pc.player(), null); assert.throws(() => r.pc.mic(), e => e.code === 'unavailable');

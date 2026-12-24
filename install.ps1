@@ -59,7 +59,7 @@ function Install-Jarvis {
     Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -WindowStyle Hidden -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $app 'win\keep.ps1')`""
   }
   function Test-Up($seconds) {
-    for ($i = 0; $i -lt $seconds; $i++) { if (Answers "http://localhost:$port/api/setup") { return $true }; Start-Sleep -Seconds 1 }
+    for ($i = 0; $i -lt $seconds; $i++) { if (Answers "http://127.0.0.1:$port/api/setup") { return $true }; Start-Sleep -Seconds 1 }
     return $false
   }
 
