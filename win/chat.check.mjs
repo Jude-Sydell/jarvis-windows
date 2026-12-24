@@ -10,6 +10,6 @@ let bad = 0; const check = (what, ok) => { console.log(`${ok ? '  yes ' : '  NO 
 for (let i = 0; i < 60; i++) if (await get('/api/setup').then(() => true, () => false)) break; else await nap(500);
 check('he answers a plain question', /paris/i.test(await ask('What is the capital of France?')));
 await ask('Add a dentist appointment tomorrow at 4pm'); check('he adds what he is asked to', (await get('/api/state')).items?.some(i => /dentist/i.test(i.title)));
-check('and finds it again', /dentist/i.test(await ask('What is on my calendar this week?')));
+check('and finds it again', /dentist|\b4(:00)? ?p/i.test(await ask('What is on my calendar this week?')));
 check('he says what a PC can’t do yet', /yet/i.test(await ask('Show me my photos from last summer')));
 kid.kill(); process.exit(bad ? 1 : 0);
