@@ -177,7 +177,7 @@ export class Claude {
     const fail = (round, say) => { if (local) this.thread = []; return round ? this.finish(j, text, { say }, ui, did) : null; };
 
     for (let round = 0; round < 6; round++) {
-      let r; try { r = await this.create(messages); } catch (e) { if (!local && (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError || /credential|api key|auth|credit balance/i.test(e.message))) { this.off = Date.now() + 2 * 6e4; this.client = null; if (!this.told) console.error('claude: not signed in,', e.message.slice(0, 120)); this.told = true; } else console.error('brain:', e.message); return fail(round, 'Something went sideways on my end, sir. Try that again?'); }
+      let r; try { r = await this.create(messages); } catch (e) { if (!local && (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError || /credential|api key|auth|credit balance/i.test(e.message))) { this.off = Date.now() + 2 * 6e4; this.client = null; if (!this.told) console.error('claude: not signed in,', e.message.slice(0, 120)); this.told = true; } else console.error('brain:', e.message); if (e.slow) { this.thread = []; return this.finish(j, text, { say: 'That’s taking too long on this PC, sir. Close a few programs and ask me again.' }, ui, did); } return fail(round, 'Something went sideways on my end, sir. Try that again?'); }
       if (r.stop_reason === 'refusal') return fail(round, 'I can’t help with that one, sir.');
       const said = r.content.filter(b => b.type === 'text').map(b => b.text).join(' ').trim(), uses = r.content.filter(b => b.type === 'tool_use');
       messages.push({ role: 'assistant', content: r.content, raw: r.raw });
@@ -211,7 +211,9 @@ export class Claude {
   /* Background work for the same model (drafting replies) waits its turn, then the running conversation is started fresh. */
   side(fn) { const go = this.queue = (this.queue || Promise.resolve()).catch(() => {}).then(async () => { try { return await fn(); } finally { this.thread = []; } }); clearTimeout(this.later); go.catch(() => {}).then(() => { clearTimeout(this.later); this.later = setTimeout(() => this.app && !this.hold?.() && this.prime(this.app).catch(() => {}), 6000); this.later.unref?.(); }); return go; } // once, after the last step, not between steps
   /* The local model starts its running conversation ahead of time, so the first question of the day is quick too. */
-  async prime(app) { this.app = app; const l = this.local(); if (!l || this.thread?.length || !(await localReady(l))) return; await this.queue; if (this.thread?.length) return; const now = await this.list(app); this.thread = [{ role: 'user', content: `Your items:\n${[...now.values()].join('\n') || 'none'}` }]; this.lines = now; try { const r = await this.create(this.thread); this.thread.push({ role: 'assistant', content: r.content, raw: r.raw }); this.base = { t: [...this.thread], lines: now }; } catch { this.thread = []; } }
+  /* In the same line as the questions, so one asked meanwhile waits for this and then goes on from it, instead of the two holding each other up. */
+  prime(app) { this.app = app; const go = this.queue = (this.queue || Promise.resolve()).catch(() => {}).then(() => this.prime1(app)); return go; }
+  async prime1(app) { const l = this.local(); if (!l || this.thread?.length || !(await localReady(l))) return; const now = await this.list(app); this.thread = [{ role: 'user', content: `Your items:\n${[...now.values()].join('\n') || 'none'}` }]; this.lines = now; try { const r = await this.create(this.thread); this.thread.push({ role: 'assistant', content: r.content, raw: r.raw }); this.base = { t: [...this.thread], lines: now }; } catch { this.thread = []; } }
   /* A Jarvis reply's extras (buttons, rows, photos, a question) go on screen; its words go back to Claude. */
   take(ui, r) {
     if (!r) return 'Nothing happened.';

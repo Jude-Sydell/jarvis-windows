@@ -8,7 +8,6 @@ const kid = spawn(process.execPath, ['server.mjs'], { cwd: root, env: { ...proce
 const get = p => fetch(at + p).then(r => r.json()), ask = async text => { const t = performance.now(), r = await fetch(`${at}/api/ask`, { method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://localhost:4590' }, body: JSON.stringify({ text }) }).then(r => r.json()).catch(e => ({ error: e.message })); console.log(`  > ${text}\n    ${r.say || JSON.stringify(r)} (${secs(t)} s)`); return r.say || ''; };
 let bad = 0; const check = (what, ok) => { console.log(`${ok ? '  yes ' : '  NO  '} ${what}`); if (!ok) bad++; };
 for (let i = 0; i < 60; i++) if (await get('/api/setup').then(() => true, () => false)) break; else await nap(500);
-t = performance.now(); await fetch(`${ollama}/api/generate`, { method: 'POST', body: JSON.stringify({ model, keep_alive: '1h' }) }).then(r => r.text()); console.log(`model loaded in ${secs(t)} s`); await nap(5000);
 check('he answers a plain question', /paris/i.test(await ask('What is the capital of France?')));
 await ask('Add a dentist appointment tomorrow at 4pm'); check('he adds what he is asked to', (await get('/api/state')).items?.some(i => /dentist/i.test(i.title)));
 check('and finds it again', /dentist/i.test(await ask('What is on my calendar this week?')));

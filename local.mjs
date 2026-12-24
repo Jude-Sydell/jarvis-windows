@@ -1,5 +1,7 @@
 /* The free brain: a model running on this PC through Ollama. Takes and gives the same shape of conversation as Claude,
    so the rest of Jarvis does not care which one is thinking. Nothing leaves the PC. */
+import http from 'node:http'; import https from 'node:https';
+
 export const OLLAMA = process.env.JARVIS_OLLAMA || 'http://127.0.0.1:11434'; const KEEP = '4h';
 
 /* Claude-style messages (tool_use and tool_result blocks) into Ollama's (tool_calls, and role "tool"). */
@@ -20,14 +22,23 @@ function convert(system, messages) {
   return out;
 }
 
-export async function localCreate({ model, system, tools, messages, think = false }) {
-  const r = await fetch(`${OLLAMA}/api/chat`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(120000),
-    body: JSON.stringify({ model, stream: false, think, keep_alive: KEEP, messages: convert(system, messages), options: { num_ctx: 16384, temperature: 0.2, num_predict: 1100 },
-      tools: tools.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } })) })
+/* A PC without a graphics card can need minutes to read his instructions the first time, and giving up half way throws that work out.
+   Node's own fetch stops at five minutes, so this asks with plain http. */
+const PATIENCE = 10 * 6e4;
+function post(url, body, ms) {
+  return new Promise((ok, no) => {
+    const u = new URL(url), r = (u.protocol === 'https:' ? https : http).request(u, { method: 'POST', headers: { 'content-type': 'application/json' }, agent: false }, a => {
+      const parts = []; a.on('data', d => parts.push(d)); a.on('error', fail); a.on('end', () => { clearTimeout(t); ok({ status: a.statusCode, text: Buffer.concat(parts).toString('utf8') }); });
+    }), fail = e => { clearTimeout(t); no(e); }, t = setTimeout(() => r.destroy(Object.assign(new Error('the model took too long'), { slow: true })), ms);
+    r.on('error', fail); r.end(JSON.stringify(body));
   });
-  if (!r.ok) throw new Error(`local model: ${r.status} ${(await r.text()).slice(0, 200)}`);
-  const j = await r.json(); if (process.env.JARVIS_TIMING) console.error(`[local] prompt ${j.prompt_eval_count} in ${j.prompt_eval_duration / 1e6 | 0}ms, wrote ${j.eval_count} in ${j.eval_duration / 1e6 | 0}ms, load ${j.load_duration / 1e6 | 0}ms`);
+}
+
+export async function localCreate({ model, system, tools, messages, think = false, patience = PATIENCE }) {
+  const r = await post(`${OLLAMA}/api/chat`, { model, stream: false, think, keep_alive: KEEP, messages: convert(system, messages), options: { num_ctx: 16384, temperature: 0.2, num_predict: 1100 },
+      tools: tools.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } })) }, patience);
+  if (r.status !== 200) throw new Error(`local model: ${r.status} ${r.text.slice(0, 200)}`);
+  const j = JSON.parse(r.text); if (process.env.JARVIS_TIMING) console.error(`[local] prompt ${j.prompt_eval_count} in ${j.prompt_eval_duration / 1e6 | 0}ms, wrote ${j.eval_count} in ${j.eval_duration / 1e6 | 0}ms, load ${j.load_duration / 1e6 | 0}ms`);
   const m = j.message || {}, calls = (m.tool_calls || []).filter(c => c.function?.name);
   const content = [...(m.content?.trim() ? [{ type: 'text', text: m.content.replace(/<think>[\s\S]*?<\/think>/g, '').trim() }] : []),
     ...calls.map((c, n) => ({ type: 'tool_use', id: `call_${Date.now()}_${n}`, name: c.function.name, input: typeof c.function.arguments === 'string' ? JSON.parse(c.function.arguments || '{}') : c.function.arguments || {} }))];
@@ -56,7 +67,7 @@ export async function localJSON({ model, system, user, schema }) {
 export async function chatLocal({ model, instructions, past = [], text, sure = false, queue = fn => fn() }) {
   const messages = [{ role: 'system', content: instructions }, ...past.map(t => ({ role: t.who === 'User' ? 'user' : 'assistant', content: t.text })), { role: 'user', content: text }];
   return queue(async () => {
-    const r = await fetch(`${OLLAMA}/api/chat`, { method: 'POST', signal: AbortSignal.timeout(60000), body: JSON.stringify({ model, stream: false, think: false, keep_alive: KEEP, options: { num_ctx: 8192, temperature: sure ? 0.2 : 0.8, num_predict: 200 }, messages }) });
+    const r = await fetch(`${OLLAMA}/api/chat`, { method: 'POST', signal: AbortSignal.timeout(60000), body: JSON.stringify({ model, stream: false, think: false, keep_alive: KEEP, options: { num_ctx: 16384, temperature: sure ? 0.2 : 0.8, num_predict: 200 }, messages }) });
     if (!r.ok) throw new Error(`local model: ${r.status}`); return ((await r.json()).message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim().replace(/^["“]|["”]$/g, '');
   });
 }

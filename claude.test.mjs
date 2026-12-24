@@ -51,3 +51,12 @@ test('events he keeps himself are answered from, even with no calendar connected
 test('asked for photos he can’t reach, he says so without asking the model', async () => {
   const r = rig([]); r.app.claude.can = { ...r.app.claude.can, photos: false }; const x = await r.j.ask('show me my photos from last summer'); assert.match(x.say, /photos/); assert.equal(r.prompts.length, 0);
 });
+test('a question asked while he reads his instructions waits its turn', async () => {
+  const { createServer } = await import('node:http'); let now = 0, most = 0, chats = 0;
+  const s = createServer(async (q, a) => { if (q.url === '/api/tags') return a.end(JSON.stringify({ models: [{ name: 'm' }] })); now++; chats++; most = Math.max(most, now); for await (const _ of q); await new Promise(ok => setTimeout(ok, 60)); now--; a.end(JSON.stringify({ message: { role: 'assistant', content: 'Paris, sir.' }, done_reason: 'stop' })); });
+  await new Promise(ok => s.listen(0, '127.0.0.1', ok));
+  const { execFile } = await import('node:child_process'), code = `import { Claude } from './claude.mjs'; import { Jarvis } from './vesper.mjs'; const c = new Claude(() => 'local:m'), app = { items: async () => [], facts: () => [], sees: () => ({}), photosOn: () => false, replies: () => '', onPC: false, macOn: () => false, past: { add() {}, find: () => [], lists: () => false }, claude: c };
+    c.prime(app); const r = await new Jarvis(app).ask('what is the capital of france'); console.log(r.say);`;
+  const out = await new Promise((ok, no) => execFile(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, JARVIS_OLLAMA: `http://127.0.0.1:${s.address().port}` }, timeout: 15000 }, (e, o, x) => (e ? no(new Error(x)) : ok(o)))).finally(() => s.close());
+  assert.match(out, /Paris/); assert.equal(most, 1); assert.equal(chats, 2);
+});
