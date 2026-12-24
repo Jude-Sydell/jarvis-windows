@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const text = f => readFile(new URL(f, import.meta.url), 'utf8'), code = async f => (await text(f)).split(/\r?\n/).filter(l => !/^\s*#/.test(l)).join('\n');
-const all = ['install.ps1', 'uninstall.ps1', 'win/keep.ps1', 'win/open.ps1'];
+const all = ['install.ps1', 'uninstall.ps1', 'win/keep.ps1', 'win/open.ps1', 'win/desk.check.ps1'];
 
 test('every script is plain ASCII, which Windows PowerShell 5.1 needs', async () => { for (const f of [...all, 'win/JarvisHelper.manifest']) assert.match(await text(f), /^[\x00-\x7F]*$/, f); });
 test('nothing asks for an administrator or loosens this PC’s settings', async () => { for (const f of all) assert.doesNotMatch(await code(f), /RunAs|HKLM|Set-ExecutionPolicy|Add-MpPreference|Set-MpPreference|SmartAppControl|New-NetFirewallRule/i, f); });

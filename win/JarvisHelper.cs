@@ -225,7 +225,7 @@ namespace JarvisHelper
             string cmd = Read.Text(m, "cmd"), id = Read.Text(m, "id"), wrong = ""; Dictionary<string, object> back = new Dictionary<string, object>();
             if (cmd == "show") { if (!Show(m)) wrong = "stopped"; }
             else if (cmd == "level") level = Math.Max(0, Math.Min(1, Read.Number(m, "level")));
-            else if (cmd == "hide") Leave();
+            else if (cmd == "hide") Away();
             else if (cmd == "resume") mutedUntil = 0;
             else if (cmd == "look") Look(m);
             else if (cmd == "front") back = Front();
@@ -252,7 +252,7 @@ namespace JarvisHelper
             Place(); if (!Visible) { shown = 0; Visible = true; } Native.SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x13); clock.Start(); Invalidate(); return true; // on top, where it is, without taking over
         }
 
-        void Leave() { if (!Visible) return; leaving = true; state = ""; clock.Start(); }
+        void Away() { if (!Visible) return; leaving = true; state = ""; clock.Start(); }
         /* You pressed Stop: the tab says so by itself at once, whatever Jarvis is still busy with. */
         void Stop() { mutedUntil = time.ElapsedMilliseconds + 1200; if (!Visible) return; leaving = false; state = "speak"; text = "Stopped"; buttons.Clear(); level = 0; Place(); hideAt = time.ElapsedMilliseconds + 700; Invalidate(); }
 
@@ -286,13 +286,13 @@ namespace JarvisHelper
                 if (want.Count > 0) y += S(30) + S(6);
             }
             int h = (int)(y + S(10)); Bounds = new Rectangle(at.Left + (at.Width - (int)w) / 2, at.Top, (int)w, h);
-            using (GraphicsPath p = Bottom(w, h, S(20))) { Region old = Region; Region = new Region(p); if (old != null) old.Dispose(); }
+            using (GraphicsPath p = Rounded(w, h, S(20))) { Region old = Region; Region = new Region(p); if (old != null) old.Dispose(); }
         }
-        static GraphicsPath Bottom(float w, float h, float r) { GraphicsPath p = new GraphicsPath(); p.AddLine(0, 0, w, 0); p.AddArc(w - 2 * r, h - 2 * r, 2 * r, 2 * r, 0, 90); p.AddArc(0, h - 2 * r, 2 * r, 2 * r, 90, 90); p.CloseFigure(); return p; }
+        static GraphicsPath Rounded(float w, float h, float r) { GraphicsPath p = new GraphicsPath(); p.AddLine(0, 0, w, 0); p.AddArc(w - 2 * r, h - 2 * r, 2 * r, 2 * r, 0, 90); p.AddArc(0, h - 2 * r, 2 * r, 2 * r, 90, 90); p.CloseFigure(); return p; }
 
         void Step()
         {
-            if (hideAt > 0 && time.ElapsedMilliseconds > hideAt) { hideAt = 0; Leave(); }
+            if (hideAt > 0 && time.ElapsedMilliseconds > hideAt) { hideAt = 0; Away(); }
             shown += ((leaving ? 0 : 1) - shown) * .28; if (leaving && shown < .03) { clock.Stop(); Visible = false; leaving = false; return; }
             if (!leaving && shown > .995) shown = 1; if (shown == 1 && !Waves && hideAt == 0) clock.Stop();
             Invalidate();
@@ -339,7 +339,7 @@ namespace JarvisHelper
             if (does == "stop") { Event("stop", null); Stop(); }
             else if (does == "yes" || does == "no") { Dictionary<string, object> d = new Dictionary<string, object>(); d["value"] = does; buttons.Clear(); Invalidate(); Event("answer", d); }
             else if (does == "copy") { try { Clipboard.SetText(text); copied = "Copied"; Place(); Invalidate(); } catch (Exception) { } }
-            else if (does == "close") { mutedUntil = time.ElapsedMilliseconds + 1200; Event("close", null); Leave(); }
+            else if (does == "close") { mutedUntil = time.ElapsedMilliseconds + 1200; Event("close", null); Away(); }
         }
     }
 
