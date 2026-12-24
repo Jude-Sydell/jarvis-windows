@@ -98,6 +98,10 @@ jobs:
           Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like "*$base*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
           powershell -NoProfile -ExecutionPolicy Bypass -File "$base\app\uninstall.ps1" -All -Yes; if ($LASTEXITCODE) { throw 'the uninstaller stopped' }
           Test-Gone; if (Test-Path $base) { Get-ChildItem $base -Force; throw 'something was left behind' }
+      - name: An ordinary account, without administrator rights
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: .\win\account.check.ps1 -From $env:GITHUB_WORKSPACE
       - name: Log
         if: failure()
         shell: powershell
@@ -130,6 +134,12 @@ jobs:
         run: |
           $env:JARVIS_HUB = ''; $env:JARVIS_DATA = Join-Path $env:RUNNER_TEMP 'voice'; New-Item -ItemType Directory $env:JARVIS_DATA | Out-Null
           & "$env:JARVIS_HOME\runtime\node\node.exe" "$env:JARVIS_HOME\app\win\voice.check.mjs"
+          if ($LASTEXITCODE) { throw 'see above' }
+      - name: Chat with a real model
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: |
+          & "$env:JARVIS_HOME\runtime\node\node.exe" "$env:JARVIS_HOME\app\win\chat.check.mjs"
           if ($LASTEXITCODE) { throw 'see above' }
       - name: Log
         if: always()
