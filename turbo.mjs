@@ -22,9 +22,9 @@ const level = x => { let e = 0, n = 0, p = 0; for (const v of x) { p = Math.max(
 /* The k likeliest, best first, without sorting all six thousand. */
 export function best(v, k) { const cut = Float32Array.from(v).sort()[Math.max(0, v.length - k)], l = []; for (let i = 0; i < v.length; i++) if (v[i] >= cut) l.push(i); return l.sort((a, b) => v[b] - v[a]).slice(0, k); }
 export class Turbo {
-  static async load(dir) {
+  static async load(dir, { sound = ['webgpu', 'cpu'] } = {}) { // sound: where the last step, turning tokens into sound, may run, best first
     const t = new Turbo(), open = (n, on = 'cpu') => ort.InferenceSession.create(path.join(dir, n + '_q4.onnx'), { executionProviders: [on], graphOptimizationLevel: 'all', logSeverityLevel: 3 }); env.localModelPath = path.dirname(dir) + path.sep; env.allowLocalModels = true;
-    [t.tok, t.emb, t.lm, t.dec] = await Promise.all([AutoTokenizer.from_pretrained(path.basename(dir), { local_files_only: true }), open('embed_tokens'), open('language_model'), open('conditional_decoder', 'webgpu').catch(() => open('conditional_decoder'))]); t.keys = t.lm.inputNames.filter(n => n.startsWith('past_')); t.outs = t.lm.outputNames.slice(1); t.enc = () => open('speech_encoder'); t.who = new Map(); return t;
+    [t.tok, t.emb, t.lm, t.dec] = await Promise.all([AutoTokenizer.from_pretrained(path.basename(dir), { local_files_only: true }), open('embed_tokens'), open('language_model'), sound.slice(1).reduce((p, on) => p.catch(() => open('conditional_decoder', on)), open('conditional_decoder', sound[0]))]); t.keys = t.lm.inputNames.filter(n => n.startsWith('past_')); t.outs = t.lm.outputNames.slice(1); t.enc = () => open('speech_encoder'); t.who = new Map(); return t;
   }
   async meet(file) { // whose voice: worked out once for each clip
     if (!this.who.has(file)) { const s = await this.enc(), x = trim(wavIn(await readFile(file))).slice(0, RATE * 6.5), o = await s.run({ audio_values: new ort.Tensor('float32', x, [1, x.length]) }), [a, b, c, d] = s.outputNames.map(n => o[n]); await s.release();
@@ -34,14 +34,14 @@ export class Turbo {
   }
   async say(text, file, { temp = .7, topK = 80, penalty = 1.2, seed = 7, max = 900 } = {}) {
     const me = await this.meet(file), rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-    const { keys, outs } = this, said = [START]; let embeds = Object.values(await this.emb.run({ input_ids: (await this.tok(text)).input_ids }))[0], len = me.n + embeds.dims[1], pos = Array.from({ length: embeds.dims[1] }, (_, i) => me.n + i); const past = { ...me.past };
+    const { keys, outs } = this, said = [START], t0 = performance.now(); let embeds = Object.values(await this.emb.run({ input_ids: (await this.tok(text)).input_ids }))[0], len = me.n + embeds.dims[1], pos = Array.from({ length: embeds.dims[1] }, (_, i) => me.n + i); const past = { ...me.past };
     for (let i = 0; i < max; i++) {
       const r = await this.lm.run({ inputs_embeds: embeds, attention_mask: ints(new Array(len).fill(1), [1, len]), position_ids: ints(pos, [1, pos.length]), ...past }), L = r[this.lm.outputNames[0]], v = L.dims.at(-1), lg = L.data.slice(-v);
       for (const t of new Set(said)) lg[t] = lg[t] < 0 ? lg[t] * penalty : lg[t] / penalty;
       const top = best(lg, topK), m = lg[top[0]], p = top.map(t => Math.exp((lg[t] - m) / temp)), sum = p.reduce((a, b) => a + b); let z = rnd() * sum, k = 0; while (k < p.length - 1 && (z -= p[k]) > 0) k++; const next = temp ? top[k] : top[0]; said.push(next); if (next === STOP) break;
       keys.forEach((k, j) => { past[k] = r[outs[j]]; }); embeds = Object.values(await this.emb.run({ input_ids: ints([next], [1, 1]) }))[0]; len++; pos = [len - 1];
     }
-    const body = said.slice(1).filter(t => t < START), tokens = [...me.prompt, ...body, HUSH, HUSH, HUSH]; const o = await this.dec.run({ speech_tokens: ints(tokens, [1, tokens.length]), speaker_embeddings: me.spk, speaker_features: me.feat });
-    return { wav: level(Float32Array.from(Object.values(o)[0].data)), tokens: body.length, ended: said.at(-1) === STOP };
+    const t1 = performance.now(), body = said.slice(1).filter(t => t < START), tokens = [...me.prompt, ...body, HUSH, HUSH, HUSH]; const o = await this.dec.run({ speech_tokens: ints(tokens, [1, tokens.length]), speaker_embeddings: me.spk, speaker_features: me.feat });
+    return { wav: level(Float32Array.from(Object.values(o)[0].data)), tokens: body.length, ended: said.at(-1) === STOP, ms: { words: t1 - t0, sound: performance.now() - t1 } };
   }
 }

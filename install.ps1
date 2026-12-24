@@ -169,7 +169,7 @@ function Install-Jarvis {
   Start-Keeper
   if (-not (Test-Up 60)) {
     Stop-Jarvis
-    $log = Join-Path $data 'jarvis.log'; if (Test-Path -LiteralPath $log) { Write-Host ''; Get-Content -LiteralPath $log -Tail 12 | ForEach-Object { Say $_ } }
+    $log = Join-Path $data 'jarvis.log'; if (Test-Path -LiteralPath $log) { Write-Host ''; Get-Content -LiteralPath $log -Tail 12 -Encoding UTF8 | ForEach-Object { Say $_ } }
     if (Test-Path -LiteralPath $old) {
       Remove-Item -LiteralPath $app -Recurse -Force; Move-Item -LiteralPath $old -Destination $app; Start-Keeper
       Fail 'the new version didn''t start, so I put the old one back. Your data is as it was.'
@@ -182,7 +182,9 @@ function Install-Jarvis {
   # Starts when you sign in. Turn it off any time in Settings, Apps, Startup.
   $ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
   $run = "`"$ps`" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$app\win\keep.ps1`""
-  if ($run.Length -le 260) { Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'Jarvis' -Value $run } else { Say 'That folder''s name is too long for Windows to start him when you sign in. Open him from the Start menu instead.' }
+  $signIn = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+  if (-not (Test-Path -Path $signIn)) { New-Item -Path $signIn | Out-Null } # a new account has none until something needs it
+  if ($run.Length -le 260) { Set-ItemProperty -Path $signIn -Name 'Jarvis' -Value $run } else { Say 'That folder''s name is too long for Windows to start him when you sign in. Open him from the Start menu instead.' }
 
   # The shortcut opens the window through a small script, which also starts Jarvis if he isn't running.
   $link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Programs')) 'Jarvis.lnk'))

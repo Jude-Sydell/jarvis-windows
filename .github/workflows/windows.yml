@@ -58,12 +58,14 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: An update keeps your data
+        if: ${{ !cancelled() }}
         shell: powershell
         run: |
           $data = Join-Path $env:JARVIS_HOME 'data'; Set-Content (Join-Path $data 'mine.txt') 'keep me'
           .\install.ps1
           if ((Get-Content (Join-Path $data 'mine.txt')) -ne 'keep me') { throw 'an update lost data' }
       - name: A bad update is undone
+        if: ${{ !cancelled() }}
         shell: powershell
         run: |
           $bad = Join-Path $env:RUNNER_TEMP 'bad'; New-Item -ItemType Directory $bad | Out-Null
@@ -77,6 +79,7 @@ jobs:
           if (-not (Test-Path (Join-Path $env:JARVIS_HOME 'data\mine.txt'))) { throw 'data was lost' }
           exit 0
       - name: Remove him, then install again and remove everything
+        if: ${{ !cancelled() }}
         shell: powershell
         run: |
           $base = [IO.Path]::GetFullPath($env:JARVIS_HOME)
@@ -98,7 +101,7 @@ jobs:
       - name: Log
         if: failure()
         shell: powershell
-        run: Get-Content (Join-Path $env:JARVIS_HOME 'data\*.log') -Tail 60 -ErrorAction SilentlyContinue
+        run: Get-Content (Join-Path $env:JARVIS_HOME 'data\*.log') -Tail 60 -Encoding UTF8 -ErrorAction SilentlyContinue
 
   downloads:
     if: github.event_name == 'workflow_dispatch'
@@ -131,4 +134,4 @@ jobs:
       - name: Log
         if: always()
         shell: powershell
-        run: Get-Content "$env:JARVIS_HOME\data\*.log" -Tail 40 -ErrorAction SilentlyContinue
+        run: Get-Content "$env:JARVIS_HOME\data\*.log" -Tail 40 -Encoding UTF8 -ErrorAction SilentlyContinue

@@ -26,9 +26,10 @@ function Push-Shortcut { foreach ($k in 0x11, 0x12, 0x20) { [Desk.Win]::keybd_ev
 Write-Host 'His window'
 Check 'it opens by itself after installing' (Wait-For 40 { Get-Process msedge, chrome -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq 'Jarvis' })
 Start-Sleep -Seconds 6; Save-Screen 'window'
+Get-Process msedge, chrome -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | ForEach-Object { Write-Host "  open: $($_.ProcessName) '$($_.MainWindowTitle)'" }
 
 Write-Host 'The tab'
-Check 'the helper for it is running' (Wait-For 20 { (Get-Helper 'tab').Count -eq 1 })
+Check 'the helper for it is running' (Wait-For 20 { @(Get-Helper 'tab').Count -eq 1 })
 Start-Sleep -Seconds 3; Check 'it stays out of the way until asked' (-not (Test-Tab))
 $front = [Desk.Win]::GetForegroundWindow(); Push-Shortcut
 Check 'Ctrl+Alt+Space brings it down' (Wait-For 8 { Test-Tab })
@@ -36,14 +37,14 @@ Start-Sleep -Milliseconds 900; Save-Screen 'tab'
 Check 'the app you are in keeps the keyboard' ([Desk.Win]::GetForegroundWindow() -eq $front)
 
 Write-Host 'After a crash'
-$was = (Get-Server)[0].ProcessId; Stop-Process -Id $was -Force
+$was = @(Get-Server)[0].ProcessId; Stop-Process -Id $was -Force
 Check 'the helper leaves with him' (Wait-For 10 { -not (Get-CimInstance Win32_Process -Filter "Name='JarvisHelper.exe'" | Where-Object { $_.CommandLine -like "*--parent $was*" }) })
-Check 'he is started again' (Wait-For 45 { (Test-Up) -and (Get-Server).Count -eq 1 -and (Get-Server)[0].ProcessId -ne $was })
-Check 'and the tab with him' (Wait-For 20 { (Get-Helper 'tab').Count -eq 1 })
+Check 'he is started again' (Wait-For 45 { (Test-Up) -and @(Get-Server).Count -eq 1 -and @(Get-Server)[0].ProcessId -ne $was })
+Check 'and the tab with him' (Wait-For 20 { @(Get-Helper 'tab').Count -eq 1 })
 
 Write-Host 'Speech recognition in Windows (for the wake phrase; a test machine may have none)'
 Add-Type -AssemblyName System.Speech
 $ears = @([Speech.Recognition.SpeechRecognitionEngine]::InstalledRecognizers() | ForEach-Object { $_.Culture.Name }); Write-Host "  recognisers: $(if ($ears) { $ears -join ', ' } else { 'none' })"
 
-Write-Host 'His log'; Get-Content (Join-Path $Base 'data\jarvis.log') -Tail 25 -ErrorAction SilentlyContinue | ForEach-Object { "  $_" }
+Write-Host 'His log'; Get-Content (Join-Path $Base 'data\jarvis.log') -Tail 25 -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object { "  $_" }
 if ($bad) { throw "not right: $($bad -join '; ')" }

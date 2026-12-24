@@ -19,6 +19,16 @@ const words = new Words(root, data), speaker = new Speaker(root);
 for (const line of ['What is on my calendar tomorrow?', 'Remind me to call the bank at noon.', 'Hey Jarvis.']) {
   const { f, seconds } = at16(await pc.spareVoice(line)); t = performance.now(); const got = await words.of(f); check(`Windows says “${line}”, he hears`, close(line, got) >= .6, `“${got}” (${secs(t)} s for ${seconds.toFixed(1)} s of sound)`);
 }
+/* Where the time goes. The last step may run on the graphics card, and a PC without a real one can be far slower that way. */
+const { Turbo } = await import('../turbo.mjs'), S = n => (n / 1000).toFixed(1);
+for (const on of ['cpu', 'webgpu']) {
+  try {
+    t = performance.now(); const e = await Turbo.load(path.join(data, 'voice', 'turbo'), { sound: [on] }), clip = path.join(data, 'voice', 'clips', 'p254.wav'); await e.meet(clip); const up = secs(t); let k;
+    const r = await Promise.race([e.say('Good evening. The bank opens at nine tomorrow.', clip), new Promise((_, no) => { k = setTimeout(() => no(new Error('gave up after 3 minutes')), 180000); })]); clearTimeout(k);
+    console.log(`  ${on}: ready in ${up} s; ${r.tokens} pieces in ${S(r.ms.words)} s, sound in ${S(r.ms.sound)} s, for ${(r.wav.length / 24000).toFixed(1)} s of speech, ${r.ended ? 'finished' : 'cut off'}`);
+  } catch (x) { console.log(`  ${on}: ${x.message}`); }
+}
+if (process.env.ONLY_TIMES) process.exit(bad ? 1 : 0);
 t = performance.now(); await speaker.send(''); console.log(`his voice loaded in ${secs(t)} s`);
 for (const line of ['Good evening. The bank opens at nine tomorrow.', 'Your calendar is clear for the rest of the week.']) {
   t = performance.now(); const wav = await speaker.say(line), took = secs(t), { f, seconds } = at16(wav), got = await words.of(f); check(`his own voice says “${line}”, heard back as`, close(line, got) >= .6, `“${got}” (${took} s to make ${seconds.toFixed(1)} s)`);
