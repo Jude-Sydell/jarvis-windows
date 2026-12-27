@@ -27,7 +27,7 @@ Considered and left out: *Electron* (150 MB more, and an unsigned one meets the 
 | Feature | On Windows | State |
 |---|---|---|
 | Globe, clock, looks, help, welcome | Same code | Mac-tested |
-| Chat, memory, old chats | Same code, through Ollama | Mac-tested with the real model. Windows-tested with a smaller one (Qwen3.5 2B): a plain question, adding an event and finding it again. Slow without a graphics card, see below |
+| Chat, memory, old chats | Same code, through Ollama | Mac-tested with the real model. Windows-tested with a smaller one (Qwen3.5 2B): a plain question and adding an event work, but that small model doesn't always find the event again. Slow without a graphics card, see below |
 | Small talk (Apple's on-device model) | The same Ollama model | Mac-tested with the real model, once |
 | Weather, web lookups, stocks | Same code | Mac-tested against the real services |
 | Calendar links | Same code | Mac-tested with made-up calendars |
@@ -92,7 +92,9 @@ What those checks found, now fixed: the installer stopped on an account where Wi
 
 Chatting turned up four more, also fixed: a question asked while he was still reading his instructions competed with that until both ran out of time; one slow reply from Ollama made him think the model was gone for a minute; without the AI, a question about the calendar ended in an error; and events he keeps himself were left out when no calendar was connected.
 
-**Without a graphics card he is slow.** With the small model on those machines (four slow processor cores) the first answer after starting took 3 to 3.5 minutes, because he reads about 4,000 tokens of instructions first, and later ones 13 to 33 seconds. The normal model is about two and a half times the size, so on a PC like that he would be too slow to enjoy, and might pass the ten minutes he waits. A smaller model there would be faster but less clever. Decided in December 2026: every PC gets the same model, and the README says what to expect.
+The small model is also not reliable: in the last run on ARM it added an appointment, then said it couldn't see it, while x64 got it right. The same questions to his normal model on a Mac came out right six times out of six. So that check can fail on some runs without anything being broken, and his normal model still has to be tried on Windows.
+
+**Without a graphics card he is slow.** With the small model on those machines (four slow processor cores) the first answer after starting took 2 to 3.5 minutes, because he reads about 4,000 tokens of instructions first, and later ones 12 to 33 seconds. The normal model is about two and a half times the size, so on a PC like that he would be too slow to enjoy, and might pass the ten minutes he waits. A smaller model there would be faster but less clever. Decided in December 2026: every PC gets the same model, and the README says what to expect.
 
 ## What still needs a person and a PC
 
