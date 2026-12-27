@@ -92,7 +92,7 @@ What those checks found, now fixed: the installer stopped on an account where Wi
 
 Chatting turned up four more, also fixed: a question asked while he was still reading his instructions competed with that until both ran out of time; one slow reply from Ollama made him think the model was gone for a minute; without the AI, a question about the calendar ended in an error; and events he keeps himself were left out when no calendar was connected.
 
-**Speed without a graphics card is the open question.** With the small model on those machines (four slow processor cores) the first answer after starting took 3 to 3.5 minutes, because he reads about 4,000 tokens of instructions first, and later ones 13 to 33 seconds. The normal model is about two and a half times the size, so on a PC like that he would be too slow to enjoy, and might pass the ten minutes he waits. Choosing a smaller model there would help, at the cost of cleverness. That is not built.
+**Without a graphics card he is slow.** With the small model on those machines (four slow processor cores) the first answer after starting took 3 to 3.5 minutes, because he reads about 4,000 tokens of instructions first, and later ones 13 to 33 seconds. The normal model is about two and a half times the size, so on a PC like that he would be too slow to enjoy, and might pass the ten minutes he waits. A smaller model there would be faster but less clever. Decided in December 2026: every PC gets the same model, and the README says what to expect.
 
 ## What still needs a person and a PC
 

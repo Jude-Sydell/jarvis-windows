@@ -27,6 +27,7 @@ Not on Windows yet: seeing your screen and using your apps (pilot mode), photos,
 ## What you need
 
 - Windows 11, or Windows 10 version 22H2. 16 GB of memory is recommended.
+- A graphics card is recommended for the AI. Without one, answers can take minutes, and the first one after starting takes longest.
 - About 12 GB of free space, or 18 if Ollama isn't on the PC yet.
 
 ## Install
