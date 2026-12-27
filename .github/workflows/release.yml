@@ -1,0 +1,53 @@
+# The download itself, on real Windows, x64 and ARM. Started by hand before a release it installs the files exactly as they are packed;
+# when a release is published it runs the install line from the README, the way a stranger does. The AI model is left out: it is too big here.
+name: Release
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      public:
+        description: Run the public install line instead of the packed files
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      JARVIS_NO_BRAIN: '1'
+      JARVIS_HUB: http://127.0.0.1:1
+      PUBLIC: ${{ github.event_name == 'release' || inputs.public }}
+    steps:
+      - name: Keep line endings as they are packed
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - name: Install
+        shell: powershell
+        run: |
+          if ($env:PUBLIC -eq 'true') {
+            Set-Location $env:RUNNER_TEMP
+            powershell -NoProfile -ExecutionPolicy Restricted -Command "irm https://raw.githubusercontent.com/Jude-Sydell/jarvis-windows/main/install.ps1 | iex"
+          } else {
+            $zip = Join-Path $env:RUNNER_TEMP 'jarvis-windows.zip'; $from = Join-Path $env:RUNNER_TEMP 'packed'; New-Item -ItemType Directory $from | Out-Null
+            git archive --format=zip -o $zip HEAD; & "$env:SystemRoot\System32\tar.exe" -xf $zip -C $from; $env:JARVIS_FROM = $from
+            powershell -NoProfile -ExecutionPolicy Restricted -Command "Get-Content -Raw '$from\install.ps1' | iex"
+          }
+          if ($LASTEXITCODE) { throw 'the installer stopped' }
+          $s = Invoke-RestMethod http://127.0.0.1:4477/api/state -UseBasicParsing
+          if (-not $s.settings.can.tab) { throw "no helper: $($s.settings.trouble)" }
+          $app = Join-Path $env:LOCALAPPDATA 'Jarvis\app'; "Version $((Get-Content -Raw "$app\package.json" | ConvertFrom-Json).version) is running"
+          foreach ($f in 'server.mjs', 'install.ps1', 'win\JarvisHelper.cs', 'package-lock.json') { if ((Get-FileHash "$app\$f").Hash -ne (Get-FileHash (Join-Path $env:GITHUB_WORKSPACE $f)).Hash) { throw "$f is not the one in this release" } }
+      - name: Remove him
+        shell: powershell
+        run: |
+          $base = Join-Path $env:LOCALAPPDATA 'Jarvis'
+          Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like "*$base*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$base\app\uninstall.ps1" -All -Yes; if ($LASTEXITCODE) { throw 'the uninstaller stopped' }
+          Start-Sleep 2; if (Test-Path "$base\app") { throw 'the app is still there' }

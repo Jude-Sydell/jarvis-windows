@@ -107,10 +107,10 @@ The small model is also not reliable: in the last run on ARM it added an appoint
 7. How fast he is with his normal model, with and without a graphics card.
 8. Schoology and Campus sign-in, Gmail, and the Tailscale link.
 
-## Before a release
+## Releases
 
-- **Signing.** The helper is unsigned. Azure Artifact Signing or SignPath (free for open source) would settle Smart App Control and most antivirus worries.
-- **A release file.** `jarvis-windows.zip` made with `git archive`, with its `.sha256` beside it. The installer looks for both on the latest release.
+- **Signing, still to do.** The helper is unsigned. Azure Artifact Signing or SignPath (free for open source) would settle Smart App Control and most antivirus worries.
+- **A release file.** `jarvis-windows.zip` made with `git archive`, with its `.sha256` beside it. The installer looks for both on the latest release, so an early version can't be marked as a pre-release: GitHub leaves those out of "latest". `.github/workflows/release.yml` installs the packed files before a release, and the public line after it.
 
 ## Sources
 
