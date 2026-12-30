@@ -34,11 +34,26 @@ function post(url, body, ms) {
   });
 }
 
+const toolList = tools => tools.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } }));
+/* Every request asks for the same size: Ollama restarts the model when it changes, and then all he had read is gone. */
+const SIZE = 16384;
+/* Has the model read the start of a request before anyone asks. It can only pick up from a point it saved, and it saves just before a request ends,
+   so what it is sent ends exactly there. Ollama is asked how it would write the request out (nothing is guessed), and that text is cut at a marker. */
+const MARK = 'zqjarvismark';
+export async function readAhead({ model, system, tools, messages = [], keep = KEEP }) {
+  const ask = async (path, b) => { const r = await post(`${OLLAMA}${path}`, { model, stream: false, keep_alive: keep, options: { num_ctx: SIZE, temperature: 0.2, num_predict: 1 }, ...b }, PATIENCE); if (r.status !== 200) throw new Error(`local model: ${r.status} ${r.text.slice(0, 200)}`); return JSON.parse(r.text); };
+  const text = (await ask('/api/chat', { think: false, messages: convert(system, [...messages, { role: 'user', content: MARK }]), tools: toolList(tools), _debug_render_only: true }))._debug_info?.rendered_template || '', at = text.lastIndexOf(MARK);
+  if (at < 1) return false; // an Ollama that can't show it has just read the whole request instead, which helps a little too
+  const j = await ask('/api/generate', { prompt: text.slice(0, at), raw: true }); if (process.env.JARVIS_TIMING) console.error(`[ahead] ${j.prompt_eval_count} words, ${j.prompt_eval_cached_count || 0} already read, ${j.total_duration / 1e6 | 0}ms`); return true;
+}
+/* Is the model in memory right now? If it is not, whatever it had read is gone too. */
+export const localLoaded = model => fetch(`${OLLAMA}/api/ps`, { signal: AbortSignal.timeout(6000) }).then(r => r.json()).then(j => !!j.models?.some(m => m.name === model || m.model === model), () => true);
+
 export async function localCreate({ model, system, tools, messages, think = false, patience = PATIENCE }) {
-  const r = await post(`${OLLAMA}/api/chat`, { model, stream: false, think, keep_alive: KEEP, messages: convert(system, messages), options: { num_ctx: 16384, temperature: 0.2, num_predict: 1100 },
-      tools: tools.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } })) }, patience);
+  const r = await post(`${OLLAMA}/api/chat`, { model, stream: false, think, keep_alive: KEEP, messages: convert(system, messages), options: { num_ctx: SIZE, temperature: 0.2, num_predict: 1100 },
+      tools: toolList(tools) }, patience);
   if (r.status !== 200) throw new Error(`local model: ${r.status} ${r.text.slice(0, 200)}`);
-  const j = JSON.parse(r.text); if (process.env.JARVIS_TIMING) console.error(`[local] prompt ${j.prompt_eval_count} in ${j.prompt_eval_duration / 1e6 | 0}ms, wrote ${j.eval_count} in ${j.eval_duration / 1e6 | 0}ms, load ${j.load_duration / 1e6 | 0}ms`);
+  const j = JSON.parse(r.text); if (process.env.JARVIS_TIMING) console.error(`[local] prompt ${j.prompt_eval_count} (${j.prompt_eval_cached_count || 0} already read) in ${j.prompt_eval_duration / 1e6 | 0}ms, wrote ${j.eval_count} in ${j.eval_duration / 1e6 | 0}ms, load ${j.load_duration / 1e6 | 0}ms`);
   const m = j.message || {}, calls = (m.tool_calls || []).filter(c => c.function?.name);
   const content = [...(m.content?.trim() ? [{ type: 'text', text: m.content.replace(/<think>[\s\S]*?<\/think>/g, '').trim() }] : []),
     ...calls.map((c, n) => ({ type: 'tool_use', id: `call_${Date.now()}_${n}`, name: c.function.name, input: typeof c.function.arguments === 'string' ? JSON.parse(c.function.arguments || '{}') : c.function.arguments || {} }))];
@@ -60,14 +75,14 @@ export const localUp = model => { if (Date.now() - seen.at > (seen.ok ? 6e4 : 30
 export const warm = model => fetch(`${OLLAMA}/api/chat`, { method: 'POST', body: JSON.stringify({ model, messages: [], keep_alive: KEEP }) }).catch(() => {});
 /* A single answer in a fixed JSON shape, for background jobs like drafting email replies. */
 export async function localJSON({ model, system, user, schema }) {
-  const r = await fetch(`${OLLAMA}/api/chat`, { method: 'POST', signal: AbortSignal.timeout(180000), body: JSON.stringify({ model, stream: false, think: false, keep_alive: KEEP, format: schema, options: { num_ctx: 8192, temperature: 0.3, num_predict: 700 }, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }) });
+  const r = await fetch(`${OLLAMA}/api/chat`, { method: 'POST', signal: AbortSignal.timeout(180000), body: JSON.stringify({ model, stream: false, think: false, keep_alive: KEEP, format: schema, options: { num_ctx: SIZE, temperature: 0.3, num_predict: 700 }, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }) });
   if (!r.ok) throw new Error(`local model: ${r.status}`); return JSON.parse((await r.json()).message?.content || '{}');
 }
 /* Small talk, or an old chat brought back up. A few lines of history, no tools, and a short answer. */
 export async function chatLocal({ model, instructions, past = [], text, sure = false, queue = fn => fn() }) {
   const messages = [{ role: 'system', content: instructions }, ...past.map(t => ({ role: t.who === 'User' ? 'user' : 'assistant', content: t.text })), { role: 'user', content: text }];
   return queue(async () => {
-    const r = await fetch(`${OLLAMA}/api/chat`, { method: 'POST', signal: AbortSignal.timeout(60000), body: JSON.stringify({ model, stream: false, think: false, keep_alive: KEEP, options: { num_ctx: 16384, temperature: sure ? 0.2 : 0.8, num_predict: 200 }, messages }) });
+    const r = await fetch(`${OLLAMA}/api/chat`, { method: 'POST', signal: AbortSignal.timeout(60000), body: JSON.stringify({ model, stream: false, think: false, keep_alive: KEEP, options: { num_ctx: SIZE, temperature: sure ? 0.2 : 0.8, num_predict: 200 }, messages }) });
     if (!r.ok) throw new Error(`local model: ${r.status}`); return ((await r.json()).message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim().replace(/^["“]|["”]$/g, '');
   });
 }
