@@ -24,9 +24,17 @@ Set-Location -LiteralPath $env:TEMP
 
 Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'Jarvis' -ErrorAction SilentlyContinue
 $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Jarvis.lnk'; if (Test-Path -LiteralPath $link) { Remove-Item -LiteralPath $link -Force }
-$left = @(); foreach ($p in $list) { try { Remove-Item -LiteralPath $p -Recurse -Force } catch { $left += $p } }
+# Windows, or a window that is just closing, can hold a file for a few seconds more, so each folder gets about ten.
+$left = @(); $why = ''
+foreach ($p in $list) {
+  for ($i = 0; Test-Path -LiteralPath $p; $i++) {
+    if ($i -ge 15) { $left += $p; break }
+    if ($i) { Start-Sleep -Milliseconds 700 }
+    try { Remove-Item -LiteralPath $p -Recurse -Force } catch { $why = $_.Exception.Message }
+  }
+}
 if ($All -and -not $left) { Remove-Item -LiteralPath (Join-Path $base '.jarvis') -Force; if (-not (Get-ChildItem -LiteralPath $base -Force)) { Remove-Item -LiteralPath $base -Force } }
-if ($left) { Write-Host 'Some files were still in use. Close Jarvis''s window, then delete these yourself:' -ForegroundColor Yellow; $left | ForEach-Object { Say $_ }; exit 1 }
+if ($left) { Write-Host 'Some files were still in use. Close Jarvis''s window, then delete these yourself:' -ForegroundColor Yellow; $left | ForEach-Object { Say $_ }; if ($why) { Say "($why)" }; exit 1 }
 Remove-Item -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Jarvis' -Recurse -Force -ErrorAction SilentlyContinue
 Write-Host 'Jarvis is gone. Later, sir.' -ForegroundColor Green
 if (-not $Yes) { Start-Sleep -Seconds 3 }

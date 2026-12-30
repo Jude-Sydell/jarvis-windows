@@ -106,6 +106,9 @@ jobs:
           .\install.ps1; if (-not (Test-Path "$base\data\mine.txt")) { throw 'installing again lost data' }
           # His window has files open in the data folder; a person would close it first
           Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like "*$base*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+          # and a file that something else holds on to for a while must not stop him from being removed
+          $held = "$base\data\held.txt"; Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', "`$f = [IO.File]::Open('$held', 'Create', 'Write', 'None'); Start-Sleep 10; `$f.Close()"
+          for ($i = 0; $i -lt 60 -and -not (Test-Path $held); $i++) { Start-Sleep -Milliseconds 250 }; if (-not (Test-Path $held)) { throw 'the file was not held' }
           powershell -NoProfile -ExecutionPolicy Bypass -File "$base\app\uninstall.ps1" -All -Yes; if ($LASTEXITCODE) { throw 'the uninstaller stopped' }
           Test-Gone; if (Test-Path $base) { Get-ChildItem $base -Force; throw 'something was left behind' }
       - name: An ordinary account, without administrator rights
