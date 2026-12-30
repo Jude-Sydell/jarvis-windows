@@ -223,8 +223,9 @@ export class Claude {
   async prime1(app) {
     const l = this.local(), now = Date.now(); this.born ||= now; const since = now - Math.max(this.born, this.asked || 0); if (!l || this.hold?.() || since > 4 * H || !(await localReady(l))) return;
     const read = messages => readAhead({ model: l, system: this.system, tools: this.tools, messages, keep: Math.max(300, Math.round((4 * H - since) / 1000)) });
-    if (!this.known || !(await localLoaded(l))) { await read([]); this.known = this.cold = true; clearTimeout(this.next); this.next = setTimeout(() => this.prime(app).catch(() => {}), this.settle); this.next.unref?.(); return; } // the items come right after, but a question that is already waiting goes first
-    if (this.thread?.length > 2) return; // mid-conversation: reading anything else now would lose its place
+    const there = await localLoaded(l); if (there && this.thread?.length > 2) return; // mid-conversation: reading anything else now would lose its place
+    if (!this.known || !there) { await read([]); this.known = this.cold = true; clearTimeout(this.next); this.next = setTimeout(() => this.prime(app).catch(() => {}), this.settle); this.next.unref?.(); return; } // the items come right after, but a question that is already waiting goes first
+    if (this.thread?.length > 2) return;
     const items = await this.list(app), stale = !this.base || moved(this.base.lines, items) > 12; if (!stale && !this.cold && this.thread?.length) return; // a few changes are told to him with the next question instead
     if (stale) this.base = { t: opening(items), lines: items }; await read(this.base.t); this.cold = false; this.thread = [...this.base.t]; this.lines = this.base.lines;
   }
