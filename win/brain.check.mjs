@@ -19,4 +19,4 @@ console.log('An email comes in'); await c.side(() => localJSON({ model, system: 
 await ask('after an email', 'What is the capital of Italy?'); const after = await engine(); await settled();
 console.log('The list changes a lot'); for (let n = 0; n < 30; n++) list[n] = thing(n + 100); await c.prime(app).catch(() => {}); await ask('after a new list', 'What is the capital of Spain?');
 console.log('\nRESULT'); for (const o of out) console.log(`RESULT ${o.what}: ${o.secs.toFixed(1)} s, ${o.again} words read again`); console.log(`RESULT the model was ${before && before === after ? 'not restarted' : `restarted (${before} then ${after})`} for the email`);
-const [, mail, fresh] = out, good = before && before === after && mail.again < 1000 && fresh.again < 3500; if (process.env.JUST_LOOK) process.exit(0); console.log(good ? '  yes  he goes on from what he had read' : '  NO   he read it all again'); process.exit(good ? 0 : 1);
+const [, mail, fresh] = out, good = before && before === after && mail.again < 1000 && fresh.again < 3500; console.log(good ? '  yes  he goes on from what he had read' : '  NO   he read it all again'); process.exit(good ? 0 : 1);

@@ -3,7 +3,7 @@
 name: Windows
 on:
   push:
-    branches: [main, faster-answers]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -168,7 +168,6 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, windows-11-arm]
-        code: [v0.2.0, this]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
@@ -177,11 +176,6 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: The code before
-        if: matrix.code != 'this'
-        run: |
-          git fetch --depth 1 origin tag ${{ matrix.code }}
-          git checkout ${{ matrix.code }} -- claude.mjs local.mjs
       - name: Ollama, the version the installer brings
         shell: powershell
         run: |
@@ -193,8 +187,6 @@ jobs:
           tar -xf $zip -C (New-Item -ItemType Directory "$env:RUNNER_TEMP\ollama").FullName; if ($LASTEXITCODE) { throw 'could not unpack' }; "Ollama $v $kind"
       - name: What he has to read again
         shell: powershell
-        env:
-          JUST_LOOK: ${{ matrix.code != 'this' && '1' || '' }}
         run: |
           $p = Start-Process "$env:RUNNER_TEMP\ollama\ollama.exe" serve -PassThru -WindowStyle Hidden -RedirectStandardError "$env:RUNNER_TEMP\ollama.log"
           for ($i = 0; $i -lt 40; $i++) { try { Invoke-RestMethod http://127.0.0.1:11434/api/version -UseBasicParsing -TimeoutSec 2 | Out-Null; break } catch { Start-Sleep 1 } }
