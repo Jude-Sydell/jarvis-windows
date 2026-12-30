@@ -27,5 +27,5 @@ test('the old copy and its Node.js are kept until the new one answers', async ()
   const s = await code('install.ps1'), up = s.indexOf('$up = Test-Up 60'), back = s.indexOf('foreach ($pair in'); assert.ok(s.indexOf('Move-Folder $app $old') < up); assert.ok(up < back); const gone = s.indexOf('foreach ($p in $old, $oldNode, "$runtime'); assert.ok(gone > back); assert.match(s, /@\(\$old, \$app\), @\(\$oldNode, "\$runtime\\node"\)/);
 });
 test('the uninstaller tries again when a file is still in use, and gives up after a while', async () => {
-  const s = await code('uninstall.ps1'); assert.match(s, /for \(\$i = 0; Test-Path -LiteralPath \$p; \$i\+\+\) \{\s*if \(\$i -ge 15\) \{ \$left \+= \$p; break \}/); assert.match(s, /Start-Sleep -Milliseconds 700/);
+  const s = await code('uninstall.ps1'); assert.match(s, /for \(\$i = 0; Test-Path -LiteralPath \$p; \$i\+\+\) \{\s*if \(\$i -ge 15\) \{ \$left \+= \$p; break \}/); assert.match(s, /Stop-His; Start-Sleep -Milliseconds 700/); assert.match(s, /'msedge\.exe', 'chrome\.exe' -and \(Test-Has \$_\.CommandLine "\$base\\data\\window"/, 'only a browser with his own profile is closed');
 });
