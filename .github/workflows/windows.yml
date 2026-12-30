@@ -3,7 +3,7 @@
 name: Windows
 on:
   push:
-    branches: [main]
+    branches: [main, faster-answers]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -161,3 +161,45 @@ jobs:
         if: always()
         shell: powershell
         run: Get-Content "$env:JARVIS_HOME\data\*.log" -Tail 40 -Encoding UTF8 -ErrorAction SilentlyContinue
+
+  brain:
+    if: github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+        code: [v0.2.0, this]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: The code before
+        if: matrix.code != 'this'
+        run: |
+          git fetch --depth 1 origin tag ${{ matrix.code }}
+          git checkout ${{ matrix.code }} -- claude.mjs local.mjs
+      - name: Ollama, the version the installer brings
+        shell: powershell
+        run: |
+          $i = Get-Content -Raw install.ps1; $v = [regex]::Match($i, "ollamaVersion = '([^']+)'").Groups[1].Value
+          $arm = '${{ matrix.os }}' -like '*arm*'; $kind = if ($arm) { 'arm64' } else { 'amd64' }; $key = if ($arm) { 'arm64' } else { 'x64' }
+          $sum = [regex]::Match($i, "ollamaSum = @\{[^}]*\b$key = '([0-9a-f]{64})'").Groups[1].Value; $zip = "$env:RUNNER_TEMP\ollama.zip"
+          curl.exe -fsSL -o $zip "https://github.com/ollama/ollama/releases/download/$v/ollama-windows-$kind.zip"; if ($LASTEXITCODE) { throw 'no download' }
+          if (-not $sum -or (Get-FileHash $zip).Hash -ne $sum) { throw 'not the file it should be' }
+          tar -xf $zip -C (New-Item -ItemType Directory "$env:RUNNER_TEMP\ollama").FullName; if ($LASTEXITCODE) { throw 'could not unpack' }; "Ollama $v $kind"
+      - name: What he has to read again
+        shell: powershell
+        env:
+          JUST_LOOK: ${{ matrix.code != 'this' && '1' || '' }}
+        run: |
+          $p = Start-Process "$env:RUNNER_TEMP\ollama\ollama.exe" serve -PassThru -WindowStyle Hidden -RedirectStandardError "$env:RUNNER_TEMP\ollama.log"
+          for ($i = 0; $i -lt 40; $i++) { try { Invoke-RestMethod http://127.0.0.1:11434/api/version -UseBasicParsing -TimeoutSec 2 | Out-Null; break } catch { Start-Sleep 1 } }
+          node win/brain.check.mjs; $code = $LASTEXITCODE; Stop-Process $p.Id -Force -ErrorAction SilentlyContinue; exit $code
+      - name: Why Ollama restarted it
+        if: always()
+        shell: powershell
+        run: Select-String -Path "$env:RUNNER_TEMP\ollama.log" -Pattern 'reloading model|starting llama-server|forcing full prompt|restored context checkpoint' | Select-Object -Last 30 | ForEach-Object { $_.Line.Substring(0, [Math]::Min(220, $_.Line.Length)) }
