@@ -20,3 +20,12 @@ test('the uninstaller keeps data unless told, and only works in Jarvis’s own f
 });
 test('the parts list has the Windows builds, on both kinds of PC', async () => { const { packages: p } = JSON.parse(await text('package-lock.json')); for (const a of ['x64', 'arm64']) assert.ok(p[`node_modules/@img/sharp-win32-${a}`]); assert.ok(p['node_modules/onnxruntime-node']); for (const [k, v] of Object.entries(p)) if (k) assert.ok(v.integrity, k); });
 test('nothing checks on Jarvis through localhost, which costs Windows two seconds each time', async () => { for (const f of [...all, '.github/workflows/windows.yml']) assert.doesNotMatch(await code(f), /(Invoke-RestMethod|Answers|curl)[^\n]*localhost/, f); });
+test('when he updates himself nothing opens, no Ollama is added, and an old download changes nothing', async () => {
+  const s = await code('install.ps1'); assert.match(s, /\$needBrain = .*-not \$auto/); assert.ok(s.indexOf('if ($auto -and $version -ne $release)') < s.indexOf("Step 5 '")); const done = s.indexOf('if ($auto) { Say "Updated'); assert.ok(done > 0 && done < s.indexOf('if (-not $env:JARVIS_QUIET) { Start-Process'));
+});
+test('the old copy and its Node.js are kept until the new one answers', async () => {
+  const s = await code('install.ps1'), up = s.indexOf('$up = Test-Up 60'), back = s.indexOf('foreach ($pair in'); assert.ok(s.indexOf('Move-Folder $app $old') < up); assert.ok(up < back); const gone = s.indexOf('foreach ($p in $old, $oldNode, "$runtime'); assert.ok(gone > back); assert.match(s, /@\(\$old, \$app\), @\(\$oldNode, "\$runtime\\node"\)/);
+});
+test('the uninstaller tries again when a file is still in use, and gives up after a while', async () => {
+  const s = await code('uninstall.ps1'); assert.match(s, /for \(\$i = 0; Test-Path -LiteralPath \$p; \$i\+\+\) \{\s*if \(\$i -ge 15\) \{ \$left \+= \$p; break \}/); assert.match(s, /Stop-His; Start-Sleep -Milliseconds 700/); assert.match(s, /'msedge\.exe', 'chrome\.exe' -and \(Test-Has \$_\.CommandLine "\$base\\data\\window"/, 'only a browser with his own profile is closed');
+});

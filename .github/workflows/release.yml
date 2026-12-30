@@ -48,6 +48,5 @@ jobs:
         shell: powershell
         run: |
           $base = Join-Path $env:LOCALAPPDATA 'Jarvis'
-          Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like "*$base*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-          powershell -NoProfile -ExecutionPolicy Bypass -File "$base\app\uninstall.ps1" -All -Yes; if ($LASTEXITCODE) { throw 'the uninstaller stopped' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$base\app\uninstall.ps1" -All -Yes; if ($LASTEXITCODE) { Get-CimInstance Win32_Process | Where-Object CommandLine -like "*$base*" | Format-List Name, ProcessId, CommandLine; throw 'the uninstaller stopped' }
           Start-Sleep 2; if (Test-Path "$base\app") { throw 'the app is still there' }

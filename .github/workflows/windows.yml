@@ -25,6 +25,7 @@ jobs:
       JARVIS_FROM: ${{ github.workspace }}
       JARVIS_NO_BRAIN: '1'
       JARVIS_QUIET: '1'
+      JARVIS_UPDATES: http://127.0.0.1:4499/install.ps1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,6 +33,8 @@ jobs:
           node-version: 24
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
+      - name: Finding a browser and reading a page with it
+        run: node win/browser.check.mjs
       - name: What the installer would do
         shell: powershell
         run: |
@@ -64,6 +67,13 @@ jobs:
           $data = Join-Path $env:JARVIS_HOME 'data'; Set-Content (Join-Path $data 'mine.txt') 'keep me'
           .\install.ps1
           if ((Get-Content (Join-Path $data 'mine.txt')) -ne 'keep me') { throw 'an update lost data' }
+      - name: He updates himself
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: |
+          node win/update.check.mjs $env:JARVIS_HOME $env:GITHUB_WORKSPACE; if ($LASTEXITCODE) { throw 'see above' }
+          if (Get-ChildItem $env:JARVIS_HOME, (Join-Path $env:JARVIS_HOME 'runtime') -Filter '*.old') { throw 'the old copy was left behind' }
+          .\install.ps1 # back to this version for what follows
       - name: A bad update is undone
         if: ${{ !cancelled() }}
         shell: powershell
@@ -94,9 +104,15 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File "$base\app\uninstall.ps1" -Yes; if ($LASTEXITCODE) { throw 'the uninstaller stopped' }
           Test-Gone; if (-not (Test-Path "$base\data\mine.txt")) { throw 'uninstalling lost data' }
           .\install.ps1; if (-not (Test-Path "$base\data\mine.txt")) { throw 'installing again lost data' }
-          # His window has files open in the data folder; a person would close it first
-          Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like "*$base*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+          # His window has files open in the data folder. The uninstaller closes it, and no other browser window
+          function Get-Window { @(Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like "*$base\data\window*" }) }
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$base\app\win\open.ps1"; for ($i = 0; $i -lt 40 -and -not (Get-Window); $i++) { Start-Sleep -Milliseconds 500 }; if (-not (Get-Window)) { throw 'his window did not open' }
+          $other = Start-Process "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" -PassThru -ArgumentList "--user-data-dir=$env:RUNNER_TEMP\other", '--no-first-run', 'about:blank'; Start-Sleep 3; if ($other.HasExited) { throw 'the other window did not stay open' }
+          # A file that something else holds on to for a while must not stop him from being removed
+          $held = "$base\data\held.txt"; Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', "`$f = [IO.File]::Open('$held', 'Create', 'Write', 'None'); Start-Sleep 10; `$f.Close()"
+          for ($i = 0; $i -lt 60 -and -not (Test-Path $held); $i++) { Start-Sleep -Milliseconds 250 }; if (-not (Test-Path $held)) { throw 'the file was not held' }
           powershell -NoProfile -ExecutionPolicy Bypass -File "$base\app\uninstall.ps1" -All -Yes; if ($LASTEXITCODE) { throw 'the uninstaller stopped' }
+          if (Get-Window) { throw 'his window is still open' }; if ($other.HasExited) { throw 'another browser window was closed too' }; Stop-Process -Id $other.Id -Force
           Test-Gone; if (Test-Path $base) { Get-ChildItem $base -Force; throw 'something was left behind' }
       - name: An ordinary account, without administrator rights
         if: ${{ !cancelled() }}

@@ -9,11 +9,14 @@
 #   $env:JARVIS_HOME = 'D:\Jarvis'  another folder
 #   $env:JARVIS_FROM = 'C:\code'    install from a folder on this PC instead of the download
 #   $env:JARVIS_NO_BRAIN = 1        leave Ollama out
+# JARVIS_AUTO is how Jarvis updates himself (update.mjs): the same steps, with nothing opened, no Ollama added, and what happened kept in data\update.log.
 # This file is plain ASCII on purpose: Windows PowerShell 5.1 misreads anything else.
 
 function Install-Jarvis {
   $ErrorActionPreference = 'Stop'
   $repo = 'Jude-Sydell/jarvis-windows'
+  # The version this file brings, the same as in package.json. Jarvis reads it here to know there is a new one, so publish the download before this file.
+  $release = '0.2.0'; $auto = [bool]$env:JARVIS_AUTO
   $dry = [bool]$env:JARVIS_DRY
   $base = if ($env:JARVIS_HOME) { [IO.Path]::GetFullPath($env:JARVIS_HOME).TrimEnd('\') } else { Join-Path $env:LOCALAPPDATA 'Jarvis' }
   $port = 4477
@@ -58,6 +61,10 @@ function Install-Jarvis {
   function Start-Keeper {
     Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -WindowStyle Hidden -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $app 'win\keep.ps1')`""
   }
+  # Windows can hold on to a folder for a moment after what ran from it has stopped.
+  function Move-Folder($from, $to) {
+    for ($i = 0; ; $i++) { try { Move-Item -LiteralPath $from -Destination $to; return } catch { if ($i -ge 12) { throw }; Start-Sleep -Milliseconds 700 } }
+  }
   function Test-Up($seconds) {
     for ($i = 0; $i -lt $seconds; $i++) { if (Answers "http://127.0.0.1:$port/api/setup") { return $true }; Start-Sleep -Seconds 1 }
     return $false
@@ -76,13 +83,15 @@ function Install-Jarvis {
   if ($base.Length -lt 6 -or $base -eq $env:USERPROFILE -or $base -eq $env:LOCALAPPDATA) { Fail "$base isn't a folder of its own. Choose another with JARVIS_HOME." }
   if ((Test-Path -LiteralPath $base) -and -not (Test-Path -LiteralPath $marker) -and (Get-ChildItem -LiteralPath $base -Force | Select-Object -First 1)) { Fail "$base already has other things in it, so I left it alone. Choose another folder with JARVIS_HOME." }
   $update = Test-Path -LiteralPath (Join-Path $app 'server.mjs')
+  if ($auto -and -not $update) { Fail "there is no Jarvis in $base to update." }
+  if ($auto) { try { Start-Transcript -LiteralPath (Join-Path $data 'update.log') -Force | Out-Null } catch { } }
 
   $brain = $null; $ownBrain = Join-Path $runtime 'ollama\ollama.exe'
   if (-not $env:JARVIS_NO_BRAIN) {
     $brain = Answers 'http://127.0.0.1:11434/api/version'
     if ($brain -and [version](($brain.version -split '-')[0]) -lt $ollamaLeast) { Fail "Ollama on this PC is version $($brain.version), which is too old for Jarvis. Update it from ollama.com, then run this again." }
   }
-  $needBrain = -not $env:JARVIS_NO_BRAIN -and -not $brain -and -not (Test-Path -LiteralPath $ownBrain)
+  $needBrain = -not $env:JARVIS_NO_BRAIN -and -not $auto -and -not $brain -and -not (Test-Path -LiteralPath $ownBrain)
 
   $free = (Get-PSDrive -Name $base.Substring(0, 1)).Free / 1GB
   $need = if ($update) { 2 } elseif ($env:JARVIS_NO_BRAIN) { 4 } elseif ($needBrain) { 18 } else { 12 }
@@ -124,6 +133,8 @@ function Install-Jarvis {
     Get-Checked $from $zip $sum; Expand-Zip $zip $new
   }
   if (-not (Test-Path -LiteralPath "$new\server.mjs")) { Fail 'that copy of Jarvis is not complete.' }
+  $version = (Get-Content -LiteralPath "$new\package.json" -Raw | ConvertFrom-Json).version
+  if ($auto -and $version -ne $release) { Fail "the download is version $version and not $release yet, so nothing was changed." }
   $path = $env:Path; $env:Path = "$node;$path"
   try {
     Push-Location -LiteralPath $new
@@ -158,49 +169,57 @@ function Install-Jarvis {
 
   # ---- 5 ----
   Step 5 'Starting Jarvis'
+  # The old copy and its Node.js are moved aside, not deleted, until the new ones answer.
+  $oldNode = Join-Path $runtime 'node.old'; $up = $false
+  foreach ($p in $old, $oldNode) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force } }
   Stop-Jarvis
-  if ($node -ne "$runtime\node") {
-    if (Test-Path -LiteralPath "$runtime\node") { Remove-Item -LiteralPath "$runtime\node" -Recurse -Force }
-    Move-Item -LiteralPath $node -Destination "$runtime\node"; Remove-Item -LiteralPath "$runtime\node.new" -Recurse -Force
-  }
-  if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force }
-  if (Test-Path -LiteralPath $app) { Move-Item -LiteralPath $app -Destination $old }
-  Move-Item -LiteralPath $new -Destination $app
-  Start-Keeper
-  if (-not (Test-Up 60)) {
+  try {
+    if ($node -ne "$runtime\node") {
+      if (Test-Path -LiteralPath "$runtime\node") { Move-Folder "$runtime\node" $oldNode }
+      Move-Folder $node "$runtime\node"
+    }
+    if (Test-Path -LiteralPath $app) { Move-Folder $app $old }
+    Move-Folder $new $app
+    Start-Keeper; $up = Test-Up 60
+  } catch { Say $_.Exception.Message }
+  if (-not $up) {
     Stop-Jarvis
     $log = Join-Path $data 'jarvis.log'; if (Test-Path -LiteralPath $log) { Write-Host ''; Get-Content -LiteralPath $log -Tail 12 -Encoding UTF8 | ForEach-Object { Say $_ } }
-    if (Test-Path -LiteralPath $old) {
-      Remove-Item -LiteralPath $app -Recurse -Force; Move-Item -LiteralPath $old -Destination $app; Start-Keeper
+    if ($update) {
+      foreach ($pair in @($old, $app), @($oldNode, "$runtime\node")) {
+        if (Test-Path -LiteralPath $pair[0]) { if (Test-Path -LiteralPath $pair[1]) { Remove-Item -LiteralPath $pair[1] -Recurse -Force }; Move-Folder $pair[0] $pair[1] }
+      }
+      Start-Keeper
       Fail 'the new version didn''t start, so I put the old one back. Your data is as it was.'
     }
     Fail "he didn't start. The lines above say why; the whole log is $log"
   }
-  if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction SilentlyContinue }
-  if (Test-Path -LiteralPath $down) { Remove-Item -LiteralPath $down -Recurse -Force -ErrorAction SilentlyContinue }
+  foreach ($p in $old, $oldNode, "$runtime\node.new", $down) { if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue } }
 
-  # Starts when you sign in. Turn it off any time in Settings, Apps, Startup.
+  # Starts when you sign in. Turn it off any time in Settings, Apps, Startup. What you took away yourself isn't put back when he updates himself.
   $ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
   $run = "`"$ps`" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$app\win\keep.ps1`""
   $signIn = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
   if (-not (Test-Path -Path $signIn)) { New-Item -Path $signIn | Out-Null } # a new account has none until something needs it
-  if ($run.Length -le 260) { Set-ItemProperty -Path $signIn -Name 'Jarvis' -Value $run } else { Say 'That folder''s name is too long for Windows to start him when you sign in. Open him from the Start menu instead.' }
+  if ($auto -and -not (Get-ItemProperty -Path $signIn -Name 'Jarvis' -ErrorAction SilentlyContinue)) { Say 'He doesn''t start when you sign in, and that stays so.' }
+  elseif ($run.Length -le 260) { Set-ItemProperty -Path $signIn -Name 'Jarvis' -Value $run } else { Say 'That folder''s name is too long for Windows to start him when you sign in. Open him from the Start menu instead.' }
 
   # The shortcut opens the window through a small script, which also starts Jarvis if he isn't running.
-  $link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Programs')) 'Jarvis.lnk'))
+  $lnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'Jarvis.lnk'; $link = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
   $link.TargetPath = $ps; $link.Arguments = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$app\win\open.ps1`""; $link.WorkingDirectory = $base; $link.WindowStyle = 7; $link.Description = 'Jarvis'
   if (Test-Path -LiteralPath "$app\win\jarvis.ico") { $link.IconLocation = "$app\win\jarvis.ico" }
-  $link.Save()
+  if (-not $auto -or (Test-Path -LiteralPath $lnk)) { $link.Save() }
 
   $entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Jarvis'; New-Item -Path $entry -Force | Out-Null
-  $version = (Get-Content -LiteralPath "$app\package.json" -Raw | ConvertFrom-Json).version
   foreach ($v in @{ DisplayName = 'Jarvis'; DisplayVersion = $version; Publisher = 'Jude Sydell'; InstallLocation = $base; UninstallString = "`"$ps`" -NoProfile -ExecutionPolicy Bypass -File `"$app\uninstall.ps1`"" }.GetEnumerator()) { Set-ItemProperty -Path $entry -Name $v.Key -Value $v.Value }
   Set-ItemProperty -Path $entry -Name 'NoModify' -Value 1 -Type DWord; Set-ItemProperty -Path $entry -Name 'NoRepair' -Value 1 -Type DWord
 
+  if ($auto) { Say "Updated to version $version."; return }
   # In a PowerShell of its own, because a PC's usual settings don't let this one run script files.
   if (-not $env:JARVIS_QUIET) { Start-Process -FilePath $ps -WindowStyle Hidden -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', "`"$app\win\open.ps1`"" }
   Write-Host ''; Write-Host 'Jarvis is ready.' -ForegroundColor Green
   Say 'He is in the Start menu. His voice and his brain (about 8 GB) are downloading now; the line at the bottom of his window shows how far along they are.'
+  Say 'From now on he updates himself, and keeps your data.'
 }
 
 try { Install-Jarvis } catch { Write-Host ''; Write-Host $_.Exception.Message -ForegroundColor Yellow; if ($env:JARVIS_QUIET) { exit 1 } }

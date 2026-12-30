@@ -16,17 +16,32 @@ if ($All) { Write-Host 'That includes everything he has saved: chats, notes, mem
 if ($dry) { Say 'JARVIS_DRY is set, so nothing was changed.'; exit 0 }
 if (-not $Yes) { $a = Read-Host 'Type yes to go ahead'; if ($a -ne 'yes') { Say 'Nothing was removed.'; exit 0 } }
 
-$keep = Join-Path $app 'win\keep.ps1'
-Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($keep, [StringComparison]::OrdinalIgnoreCase) -ge 0 -and $_.ProcessId -ne $PID } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith("$base\", [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+# Everything that is his: the scripts that start him, what runs from his folder, and his window, a browser with a profile of its own in his data folder. Your other browser windows are left alone.
+function Test-Has($text, $part) { return $text -and $text.IndexOf($part, [StringComparison]::OrdinalIgnoreCase) -ge 0 }
+function Stop-His {
+  Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and (
+      ($_.Name -eq 'powershell.exe' -and (Test-Has $_.CommandLine "$app\win\")) -or
+      ($_.ExecutablePath -and $_.ExecutablePath.StartsWith("$base\", [StringComparison]::OrdinalIgnoreCase)) -or
+      ($_.Name -in 'msedge.exe', 'chrome.exe' -and (Test-Has $_.CommandLine "$base\data\window"))) } |
+    Sort-Object { $_.Name -ne 'powershell.exe' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+}
+Stop-His
 Start-Sleep -Seconds 1
 Set-Location -LiteralPath $env:TEMP
 
 Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'Jarvis' -ErrorAction SilentlyContinue
 $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Jarvis.lnk'; if (Test-Path -LiteralPath $link) { Remove-Item -LiteralPath $link -Force }
-$left = @(); foreach ($p in $list) { try { Remove-Item -LiteralPath $p -Recurse -Force } catch { $left += $p } }
+# A file can stay in use for a few seconds more, and his window may have been opening just now, so each folder gets a few tries.
+$left = @(); $why = ''
+foreach ($p in $list) {
+  for ($i = 0; Test-Path -LiteralPath $p; $i++) {
+    if ($i -ge 15) { $left += $p; break }
+    if ($i) { Stop-His; Start-Sleep -Milliseconds 700 }
+    try { Remove-Item -LiteralPath $p -Recurse -Force } catch { $why = $_.Exception.Message }
+  }
+}
 if ($All -and -not $left) { Remove-Item -LiteralPath (Join-Path $base '.jarvis') -Force; if (-not (Get-ChildItem -LiteralPath $base -Force)) { Remove-Item -LiteralPath $base -Force } }
-if ($left) { Write-Host 'Some files were still in use. Close Jarvis''s window, then delete these yourself:' -ForegroundColor Yellow; $left | ForEach-Object { Say $_ }; exit 1 }
+if ($left) { Write-Host 'Some files were still in use. Close Jarvis''s window, then delete these yourself:' -ForegroundColor Yellow; $left | ForEach-Object { Say $_ }; if ($why) { Say "($why)" }; exit 1 }
 Remove-Item -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Jarvis' -Recurse -Force -ErrorAction SilentlyContinue
 Write-Host 'Jarvis is gone. Later, sir.' -ForegroundColor Green
 if (-not $Yes) { Start-Sleep -Seconds 3 }
