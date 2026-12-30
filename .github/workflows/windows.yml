@@ -25,6 +25,7 @@ jobs:
       JARVIS_FROM: ${{ github.workspace }}
       JARVIS_NO_BRAIN: '1'
       JARVIS_QUIET: '1'
+      JARVIS_UPDATES: http://127.0.0.1:4499/install.ps1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,6 +33,8 @@ jobs:
           node-version: 24
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
+      - name: Finding a browser and reading a page with it
+        run: node win/browser.check.mjs
       - name: What the installer would do
         shell: powershell
         run: |
@@ -64,6 +67,13 @@ jobs:
           $data = Join-Path $env:JARVIS_HOME 'data'; Set-Content (Join-Path $data 'mine.txt') 'keep me'
           .\install.ps1
           if ((Get-Content (Join-Path $data 'mine.txt')) -ne 'keep me') { throw 'an update lost data' }
+      - name: He updates himself
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: |
+          node win/update.check.mjs $env:JARVIS_HOME $env:GITHUB_WORKSPACE; if ($LASTEXITCODE) { throw 'see above' }
+          if (Get-ChildItem $env:JARVIS_HOME, (Join-Path $env:JARVIS_HOME 'runtime') -Filter '*.old') { throw 'the old copy was left behind' }
+          .\install.ps1 # back to this version for what follows
       - name: A bad update is undone
         if: ${{ !cancelled() }}
         shell: powershell

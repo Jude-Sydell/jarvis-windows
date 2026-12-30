@@ -33,7 +33,8 @@ Considered and left out: *Electron* (150 MB more, and an unsigned one meets the 
 | Calendar links | Same code | Mac-tested with made-up calendars |
 | Changing the PC's calendars | Can't carry over. Windows has no calendar that a program like this can add to: the Mail and Calendar app is retired and the new Outlook has no local interface. Events you ask for are kept in Jarvis. Later: Google Calendar or Outlook sign-in | Says so |
 | Gmail, reply drafts | Same code. He never sends | Tests pass; not tried with a real account here |
-| Schoology, Infinite Campus | Same code, driving Chrome or Edge from their Windows folders | Untested on Windows |
+| Schoology, Infinite Campus | Same code, driving Chrome, Edge or Brave, found when needed in their Windows folders or the list Windows keeps of its programs | The signing in is Mac-tested with pretend pages, and untried on Windows. Opening the browser there has a check that hasn't run yet |
+| Updating himself | Same idea as the Mac (`update.mjs`), through `install.ps1` in a PowerShell of its own | The deciding is Mac-tested. Putting a new version in has a check that hasn't run yet |
 | Notifications, phone link | Same code, with Tailscale's Windows program. The address is shown as text, because the square code came from the Mac helper | Untested on Windows |
 | His voice (Chatterbox Turbo, Kokoro) | Same code, on the processor only (see below) | Windows-tested without sound: the lines he made were read back correctly. Slow there, 8 to 11 seconds for a line of under 3 |
 | Hearing you | Apple's recogniser becomes Moonshine base, in Node | Windows-tested on three lines spoken by Windows' own voice, all right, in well under a second once loaded. Not tried with a person or a microphone |
@@ -82,6 +83,8 @@ The plan: UI Automation to read the window in front (with `IsPassword` to stay o
 - A dry run that changes nothing, then an install the way a person does it: piped into PowerShell, where script files aren't allowed to run.
 - The helper compiles, Windows runs it, his window opens, and the shortcut brings the tab down. Pictures of the screen are kept for a week.
 - He is stopped by force, and comes back with his tab.
+- A browser is found, opened hidden, and reads a page.
+- He sees a pretend new version, puts it in himself, keeps the data, and has his tab back.
 - An update keeps the data. An update that is broken on purpose is undone, and the old one answers again.
 - Uninstalling keeps the data, and `-All` leaves nothing behind.
 - All of it again, install to uninstall, in an ordinary account without administrator rights.
@@ -110,6 +113,8 @@ The small model is also not reliable: in the last run on ARM it added an appoint
 ## Releases
 
 - **Signing, still to do.** The helper is unsigned. Azure Artifact Signing or SignPath (free for open source) would settle Smart App Control and most antivirus worries.
+- **The order matters,** because every installed copy reads `install.ps1` on `main` to learn about new versions. Set the same version in `package.json`, `package-lock.json` and `$release` in `install.ps1` (a test compares them). Publish the release file first, and push `install.ps1` to `main` after. A copy that looks in between finds a download that is still the old version, and changes nothing.
+- **Whoever can push to `main` can put code on every PC that has Jarvis.** Keep two-factor sign-in on for the GitHub account.
 - **A release file.** `jarvis-windows.zip` made with `git archive`, with its `.sha256` beside it. The installer looks for both on the latest release, so an early version can't be marked as a pre-release: GitHub leaves those out of "latest". `.github/workflows/release.yml` installs the packed files before a release, and the public line after it.
 
 ## Sources
