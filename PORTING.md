@@ -2,7 +2,7 @@
 
 From Jarvis for Mac 1.0.3 (commit 89f400d). Written December 2026.
 
-**Where it stands (24 December 2026):** it installs and runs on real Windows, in automatic checks on GitHub's machines: Windows Server 2025 (x64) and Windows 11 (ARM). No person has used it on a PC of their own yet, and those machines have no microphone, no sound and no real graphics card, so talking to him out loud is still untried.
+**Where it stands (30 December 2026):** it installs and runs on real Windows, in automatic checks on GitHub's machines: Windows Server 2025 (x64) and Windows 11 (ARM). No person has used it on a PC of their own yet, and those machines have no microphone, no sound and no real graphics card, so talking to him out loud is still untried.
 
 ## The approach
 
@@ -33,8 +33,8 @@ Considered and left out: *Electron* (150 MB more, and an unsigned one meets the 
 | Calendar links | Same code | Mac-tested with made-up calendars |
 | Changing the PC's calendars | Can't carry over. Windows has no calendar that a program like this can add to: the Mail and Calendar app is retired and the new Outlook has no local interface. Events you ask for are kept in Jarvis. Later: Google Calendar or Outlook sign-in | Says so |
 | Gmail, reply drafts | Same code. He never sends | Tests pass; not tried with a real account here |
-| Schoology, Infinite Campus | Same code, driving Chrome, Edge or Brave, found when needed in their Windows folders or the list Windows keeps of its programs | The signing in is Mac-tested with pretend pages, and untried on Windows. Opening the browser there has a check that hasn't run yet |
-| Updating himself | Same idea as the Mac (`update.mjs`), through `install.ps1` in a PowerShell of its own | The deciding is Mac-tested. Putting a new version in has a check that hasn't run yet |
+| Schoology, Infinite Campus | Same code, driving Chrome, Edge or Brave, found when needed in their Windows folders or the list Windows keeps of its programs | The signing in is Mac-tested with pretend pages, and untried on Windows. Windows-tested: finding Chrome in its usual folder, opening it hidden, reading a page |
+| Updating himself | Same idea as the Mac (`update.mjs`), through `install.ps1` in a PowerShell of its own | Windows-tested with a pretend new version: he sees it, puts it in and keeps the data. Untried: a real download from GitHub, a new Node.js coming with it, and waiting for a quiet moment on a PC in use |
 | Notifications, phone link | Same code, with Tailscale's Windows program. The address is shown as text, because the square code came from the Mac helper | Untested on Windows |
 | His voice (Chatterbox Turbo, Kokoro) | Same code, on the processor only (see below) | Windows-tested without sound: the lines he made were read back correctly. Slow there, 8 to 11 seconds for a line of under 3 |
 | Hearing you | Apple's recogniser becomes Moonshine base, in Node | Windows-tested on three lines spoken by Windows' own voice, all right, in well under a second once loaded. Not tried with a person or a microphone |
