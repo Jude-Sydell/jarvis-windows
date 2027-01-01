@@ -52,3 +52,8 @@ test('where he can’t see the screen or take over, he says so and touches nothi
   r.tab.emit('open', {}); for (const x of ['take over', "what's on my screen", 'take over and open mail']) await r.speak(x); assert.equal(r.said.filter(x => x === 'Not on this PC yet, sir.').length, 3); assert.deepEqual(r.ran, []); assert.ok(!r.t.pilot); r.tab.emit('close');
   r.said.length = 0; r.tab.emit('open', { pilot: true }); await tick(20); assert.equal(r.said[0], 'Not on this PC yet, sir.'); assert.ok(!r.t.pilot); assert.equal(r.helper.asked.at(-1), 'listen'); r.tab.emit('close');
 });
+test('he can speak up by himself, closes again, and never talks over you', async () => {
+  const r = rig(); assert.equal(await r.t.tell('Time’s up on the pasta, sir.', { stay: 30 }), true); const n = r.sent.filter(x => x.state === 'note').at(-1); assert.match(n.text, /pasta/); assert.equal(r.said.length, 0); await tick(80); assert.equal(r.sent.at(-1).cmd, 'hide');
+  const b = rig({ busy: () => true }); assert.equal(await b.t.tell('Rain soon.'), false); assert.equal(b.sent.length, 0);
+});
+test('an alert he was asked to say is spoken, then stays on the tab to read', async () => { const r = rig(); assert.equal(await r.t.tell('Time’s up on the eggs, sir.', { aloud: true, stay: 30 }), true); await tick(20); assert.ok(r.said.some(x => /eggs/.test(x))); assert.ok(r.sent.some(x => x.state === 'note' && /eggs/.test(x.text))); });

@@ -16,7 +16,7 @@ function Install-Jarvis {
   $ErrorActionPreference = 'Stop'
   $repo = 'Jude-Sydell/jarvis-windows'
   # The version this file brings, the same as in package.json. Jarvis reads it here to know there is a new one, so publish the download before this file.
-  $release = '0.2.1'; $auto = [bool]$env:JARVIS_AUTO
+  $release = '0.3.0'; $auto = [bool]$env:JARVIS_AUTO
   $dry = [bool]$env:JARVIS_DRY
   $base = if ($env:JARVIS_HOME) { [IO.Path]::GetFullPath($env:JARVIS_HOME).TrimEnd('\') } else { Join-Path $env:LOCALAPPDATA 'Jarvis' }
   $port = 4477

@@ -13,6 +13,9 @@ The AI, the voice and your data stay on your own PC. No account and no subscript
 - **Looks things up.** News, scores, opening hours, prices.
 - **Drafts email replies.** Important email that clearly needs an answer gets a draft in your Gmail Drafts. He never sends.
 - **Remembers.** "Remember Maya's birthday is March 3."
+- **Timers.** "Ten minutes for the pasta." A ring around the globe runs down with it, and he says when it's done. Ask how long is left, add time, or run several at once.
+- **Warns you before it rains.** Say "warn me before it rains" once, and he gives you up to an hour and a half's notice.
+- **Waits for a price.** "Tell me when the Sony WH-1000XM5 drops below $200." He checks the stores that let him read their prices four times a day, and works for stocks too. He never buys anything.
 - **On your phone.** A private, password-protected link with a home-screen app and notifications (optional, through Tailscale).
 - **Yours to style.** Palettes, globes, clocks, lettering, saved looks, what he calls you, how fast he talks and how much he says.
 - **Keeps himself up to date.** New versions go in by themselves while you aren't using him, and your data stays.
@@ -110,7 +113,7 @@ Open **Sources** on the globe. All of these are optional, and what you enter sta
 
 ## Privacy
 
-After the downloads, Jarvis goes online only for what you connected, for what you ask him to look up, and to see if there is a new version of him here on GitHub. The version check sends nothing about you or your PC, and you can turn it off. For news, scores and prices he sends a few search words to DuckDuckGo; for a forecast he sends the name of the town to Open-Meteo. The microphone is only turned into words on your PC. The helper talks to Jarvis on your PC and nothing else, never reads your screen, and never presses a key for you.
+After the downloads, Jarvis goes online only for what you connected, for what you ask him to look up, and to see if there is a new version of him here on GitHub. The version check sends nothing about you or your PC, and you can turn it off. For news, scores and prices he sends a few search words to DuckDuckGo; for a forecast he sends the name of the town to Open-Meteo. With rain warnings on, he sends that town's location there every 20 minutes. For a price you asked him to watch, he opens those store pages again four times a day. The microphone is only turned into words on your PC. The helper talks to Jarvis on your PC and nothing else, never reads your screen, and never presses a key for you.
 
 ## If something goes wrong
 

@@ -132,6 +132,7 @@ export function talk({ root, globe, call, pull, own, show, cardOpen, hideCard })
   addEventListener('pointercancel', () => { pressing = false; second = false; if (!auto) release(); }); addEventListener('blur', () => { if (!auto) release(); });
   core.addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('jarvis-stop', () => { if (held) unhear(); quiet(); }); // Escape pressed twice on this PC: stop talking and listening
+  addEventListener('jarvis-say', e => { if (!mood && !conv) speak([e.detail], e.detail, ++turn).catch(() => {}); }); // a timer is done, and there is no drop-down tab to say so
   addEventListener('jarvis-wake', () => { if (!mood && !cardOpen()) { globe.pulse(); listen(false, true); } }); // "Hey Jarvis", heard on this PC
   /* Keyboard: Enter types, holding Space talks. Screen readers send a plain click. */
   const keys = (el, short) => { let t = 0; el.addEventListener('keydown', e => { if (e.key !== ' ' && e.key !== 'Enter') return; e.preventDefault(); if (e.repeat) return; if (e.key === 'Enter') return short(); t = setTimeout(() => { t = 0; listen(); }, 220); }); el.addEventListener('keyup', e => { if (e.key !== ' ') return; e.preventDefault(); if (t) { clearTimeout(t); t = 0; short(); } else release(); }); };
