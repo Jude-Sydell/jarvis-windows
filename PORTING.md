@@ -30,6 +30,7 @@ Considered and left out: *Electron* (150 MB more, and an unsigned one meets the 
 | Chat, memory, old chats | Same code, through Ollama | Mac-tested with the real model. Windows-tested with a smaller one (Qwen3.5 2B): a plain question and adding an event work, but that small model doesn't always find the event again. Slow without a graphics card, see below |
 | Small talk (Apple's on-device model) | The same Ollama model | Mac-tested with the real model, once |
 | Weather, web lookups, stocks | Same code | Mac-tested against the real services |
+| Timers, rain warnings, watching a price | Same code as Mac 1.2.0. A finished timer is said by the tab; if the helper is blocked, his open window says it | Mac-tested with the real model. Hearing it on a PC is untried |
 | Calendar links | Same code | Mac-tested with made-up calendars |
 | Changing the PC's calendars | Can't carry over. Windows has no calendar that a program like this can add to: the Mail and Calendar app is retired and the new Outlook has no local interface. Events you ask for are kept in Jarvis. Later: Google Calendar or Outlook sign-in | Says so |
 | Gmail, reply drafts | Same code. He never sends | Tests pass; not tried with a real account here |
